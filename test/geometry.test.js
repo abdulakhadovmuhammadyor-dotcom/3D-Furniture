@@ -1,15 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  footprint, overlaps, checkItem, findPlace, shortage, rotated,
+  footprint, overlaps, checkItem, findPlace, shortage, rotated, normalizeRotation,
 } from '../public/js/geometry.js';
 
 const room = { width: 300, length: 300, height: 250 };
 const item = (id, w, l, x = 0, y = 0, rot = 0, h = 80) => ({ id, w, l, h, x, y, rot });
 
+test('normalizeRotation приводит углы к 0..359', () => {
+  assert.equal(normalizeRotation(90), 90);
+  assert.equal(normalizeRotation(180), 180);
+  assert.equal(normalizeRotation(270), 270);
+  assert.equal(normalizeRotation(-90), 270);
+});
+
 test('footprint учитывает поворот', () => {
   assert.deepEqual(footprint(item(1, 200, 90)), { w: 200, l: 90 });
   assert.deepEqual(footprint(item(1, 200, 90, 0, 0, 90)), { w: 90, l: 200 });
+  assert.deepEqual(footprint(item(1, 200, 90, 0, 0, 180)), { w: 200, l: 90 });
+  assert.deepEqual(footprint(item(1, 200, 90, 0, 0, 270)), { w: 90, l: 200 });
 });
 
 test('касание сторонами — не пересечение', () => {
@@ -83,4 +92,24 @@ test('shortage учитывает высоту', () => {
 test('rotated поворачивает вокруг центра', () => {
   const r = rotated(item('a', 200, 100, 50, 50));
   assert.deepEqual({ x: r.x, y: r.y, rot: r.rot }, { x: 100, y: 0, rot: 90 });
+});
+
+test('rotated на 180 и 270 градусов даёт нужные углы и положения', () => {
+  const half = rotated(item('a', 200, 100, 50, 50), 180);
+  assert.deepEqual({ x: half.x, y: half.y, rot: half.rot }, { x: 50, y: 50, rot: 180 });
+  const threeQuarters = rotated(item('a', 200, 100, 50, 50), 270);
+  assert.deepEqual({ x: threeQuarters.x, y: threeQuarters.y, rot: threeQuarters.rot }, { x: 100, y: 0, rot: 270 });
+});
+
+test('поворот проходит полный цикл 90 градусов', () => {
+  const it = item('a', 200, 100, 50, 50);
+  let current = { ...it, rot: 0 };
+  current = rotated(current, 90);
+  assert.equal(current.rot, 90);
+  current = rotated(current, 90);
+  assert.equal(current.rot, 180);
+  current = rotated(current, 90);
+  assert.equal(current.rot, 270);
+  current = rotated(current, 90);
+  assert.equal(current.rot, 0);
 });

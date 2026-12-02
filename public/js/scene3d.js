@@ -755,7 +755,8 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
   function updateUi() {
     buttons.overview.classList.toggle('active', mode === 'overview');
     buttons.walk.classList.toggle('active', mode === 'walk');
-    if (buttons.rotate) buttons.rotate.disabled = selectedId === null;
+    const rotateButtons = Array.isArray(buttons.rotate) ? buttons.rotate : buttons.rotate ? [buttons.rotate] : [];
+    for (const btn of rotateButtons) if (btn) btn.disabled = selectedId === null;
     if (buttons.daynight) {
       buttons.daynight.textContent = night ? t('toDay') : t('toNight');
       buttons.daynight.classList.toggle('active', night);
@@ -887,7 +888,8 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
   buttons.overview.addEventListener('click', () => setMode('overview'));
   buttons.walk.addEventListener('click', () => setMode('walk'));
   buttons.close.addEventListener('click', () => close());
-  buttons.rotate?.addEventListener('click', () => onRotate?.());
+  const rotateButtons = Array.isArray(buttons.rotate) ? buttons.rotate : buttons.rotate ? [buttons.rotate] : [];
+  for (const btn of rotateButtons) btn?.addEventListener('click', () => onRotate?.(Number(btn.dataset.rotate) || 90));
   buttons.daynight?.addEventListener('click', toggleNight);
   // Панель окна прямо в полноэкранной сцене: боковая панель там недоступна.
   buttons.window?.addEventListener('click', () => {

@@ -181,12 +181,13 @@ const planner = createPlanner($('#plan'), {
 function renderSelected() {
   const it = selected();
   const info = $('#selected-info');
-  for (const id of ['#btn-rotate', '#btn-find', '#btn-delete']) $(id).disabled = !it;
+  for (const btn of document.querySelectorAll('#selected-card [data-rotate]')) btn.disabled = !it;
+  for (const id of ['#btn-find', '#btn-delete']) $(id).disabled = !it;
   if (!it) {
     info.textContent = t('noSelection');
     return;
   }
-  const rot = it.rot === 90 ? ', 90°' : '';
+  const rot = it.rot ? `, ${it.rot}°` : '';
   info.textContent = `${nameOf(it)} — ${t('dims', { w: it.w, l: it.l, h: it.h })}${rot}. ${t('position', { x: it.x, y: it.y })}`;
 }
 
@@ -382,10 +383,10 @@ function addItem(evt) {
   render();
 }
 
-function rotateSelected() {
+function rotateSelected(deg = 90) {
   const it = selected();
   if (!it) return;
-  const next = rotated(it);
+  const next = rotated(it, deg);
   const problems = onFloor(checkItem(next, state.room, state.items));
   if (problems.length) {
     say('error', () => t('rotateBlocked', { name: nameOf(it), reasons: describe(problems) }));
@@ -395,7 +396,7 @@ function rotateSelected() {
   Object.assign(it, { x: next.x, y: next.y, rot: next.rot });
   const all = checkItem(it, state.room, state.items);
   if (all.length) say('error', () => t('problems', { name: nameOf(it), reasons: describe(all) }));
-  else say('info', () => `${nameOf(it)}. ${t('position', { x: it.x, y: it.y })}`);
+  else say('info', () => `${nameOf(it)} — ${it.rot}°. ${t('position', { x: it.x, y: it.y })}`);
   render();
 }
 
@@ -416,7 +417,10 @@ function findForSelected() {
   const turned = place.rot !== it.rot;
   Object.assign(it, place);
   say('ok', () => t('placed', {
-    name: nameOf(it), x: it.x, y: it.y, rotated: turned ? t('placedRotated') : '',
+    name: nameOf(it),
+    x: it.x,
+    y: it.y,
+    rotated: turned ? t('placedRotated', { deg: place.rot }) : '',
   }));
   render();
 }
@@ -476,7 +480,7 @@ function open3d() {
           overview: $('#v3-overview'),
           walk: $('#v3-walk'),
           close: $('#v3-close'),
-          rotate: $('#v3-rotate'),
+          rotate: [$('#v3-rotate'), $('#v3-rotate-180'), $('#v3-rotate-270')],
           daynight: $('#v3-daynight'),
           window: $('#v3-window'),
         },
@@ -497,7 +501,7 @@ function open3d() {
     selectedId: state.selectedId,
     window: state.window,
     onSelect: selectIn3d,
-    onRotate: () => rotateSelected(),
+    onRotate: (deg) => rotateSelected(deg),
   });
 }
 
@@ -526,7 +530,9 @@ async function init() {
     renderCatalog();
     fillAddForm();
   });
-  $('#btn-rotate').addEventListener('click', rotateSelected);
+  for (const btn of document.querySelectorAll('#selected-card [data-rotate]')) {
+    btn.addEventListener('click', () => rotateSelected(Number(btn.dataset.rotate)));
+  }
   $('#btn-find').addEventListener('click', findForSelected);
   $('#btn-delete').addEventListener('click', deleteSelected);
   $('#btn-3d').addEventListener('click', open3d);

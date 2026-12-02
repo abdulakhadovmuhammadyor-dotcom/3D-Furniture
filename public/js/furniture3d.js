@@ -354,7 +354,8 @@ const MODELS = {
 export const MODEL_IDS = Object.freeze(Object.keys(MODELS));
 
 // Коробки предмета в мировых координатах.
-// Поворот 90°: локальная ось v (длина) идёт вдоль X, ось u (ширина) — вдоль Z.
+// Поворот 0/90/180/270° вокруг габарита: локальные оси u (ширина) и v (длина)
+// переходят в мировые X и Z. Сторона v = 0 — спинка предмета.
 export function furnitureBoxes(item, { bad = false, selected = false } = {}) {
   const local = [];
   const { w, l, h } = item;
@@ -363,13 +364,24 @@ export function furnitureBoxes(item, { bad = false, selected = false } = {}) {
   if (model) model(add, w, l, h);
   else add(0, 0, 0, w, h, l, C.wood);
 
+  const rot = ((Math.round(Number(item.rot) || 0) % 360) + 360) % 360;
   return local.map((b) => {
     let x0; let x1; let z0; let z1;
-    if (item.rot === 90) {
+    if (rot === 90) {
       x0 = item.x + (l - b.v1);
       x1 = item.x + (l - b.v0);
       z0 = item.y + b.u0;
       z1 = item.y + b.u1;
+    } else if (rot === 180) {
+      x0 = item.x + (w - b.u1);
+      x1 = item.x + (w - b.u0);
+      z0 = item.y + (l - b.v1);
+      z1 = item.y + (l - b.v0);
+    } else if (rot === 270) {
+      x0 = item.x + b.v0;
+      x1 = item.x + b.v1;
+      z0 = item.y + (w - b.u1);
+      z1 = item.y + (w - b.u0);
     } else {
       x0 = item.x + b.u0;
       x1 = item.x + b.u1;

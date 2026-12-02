@@ -1,9 +1,17 @@
 // Чистая геометрия плана (без DOM). Все величины — целые сантиметры.
 // Комната: { width, length, height }. Ось X — ширина, ось Y — длина.
-// Предмет: { id, w, l, h, x, y, rot }, x/y — левый верхний угол, rot — 0 или 90.
+// Предмет: { id, w, l, h, x, y, rot }, x/y — левый верхний угол, rot — 0, 90, 180 или 270.
 
+// Приводит угол к диапазону 0..359.
+export function normalizeRotation(rot) {
+  const deg = Math.round(Number(rot) || 0);
+  return ((deg % 360) + 360) % 360;
+}
+
+// При повороте на 90° и 270° ширина и длина меняются местами.
 export function footprint(item) {
-  return item.rot === 90 ? { w: item.l, l: item.w } : { w: item.w, l: item.l };
+  const rot = normalizeRotation(item.rot);
+  return rot === 90 || rot === 270 ? { w: item.l, l: item.w } : { w: item.w, l: item.l };
 }
 
 export function rectOf(item) {
@@ -46,14 +54,20 @@ function uniqueSorted(values) {
   return [...new Set(values)].sort((a, b) => a - b);
 }
 
-// Поворот на 90° вокруг центра, с привязкой к 1 см.
-export function rotated(item) {
+// Поворот на заданный угол (по умолчанию 90°) вокруг центра, с привязкой к 1 см.
+export function rotated(item, step = 90) {
   const f = footprint(item);
   const cx = item.x + f.w / 2;
   const cy = item.y + f.l / 2;
-  const rot = item.rot === 90 ? 0 : 90;
+  const rot = normalizeRotation(normalizeRotation(item.rot) + step);
   const nf = footprint({ ...item, rot });
   return { ...item, rot, x: Math.round(cx - nf.w / 2), y: Math.round(cy - nf.l / 2) };
+}
+
+// Угол, при котором ширина и длина предмета меняются местами.
+function perpendicular(rot) {
+  const deg = normalizeRotation(rot);
+  return normalizeRotation(deg + (deg % 180 === 90 ? 270 : 90));
 }
 
 // Ищет свободную позицию для предмета (сам предмет в препятствия не входит).
@@ -68,7 +82,8 @@ export function findPlace(item, room, items) {
   const cur = rectOf(item);
   const cx = cur.x + cur.w / 2;
   const cy = cur.y + cur.l / 2;
-  const rots = item.w === item.l ? [item.rot] : [item.rot, item.rot === 90 ? 0 : 90];
+  const startRot = normalizeRotation(item.rot);
+  const rots = item.w === item.l ? [startRot] : [startRot, perpendicular(startRot)];
 
   for (const rot of rots) {
     const f = footprint({ ...item, rot });
@@ -76,11 +91,11 @@ export function findPlace(item, room, items) {
     const maxX = room.width - f.w;
     const maxY = room.length - f.l;
     const xs = uniqueSorted([
-      0, maxX, ...(rot === item.rot ? [item.x] : []),
+      0, maxX, ...(rot === startRot ? [item.x] : []),
       ...obstacles.flatMap((o) => [o.x + o.w, o.x - f.w]),
     ]).filter((x) => x >= 0 && x <= maxX);
     const ys = uniqueSorted([
-      0, maxY, ...(rot === item.rot ? [item.y] : []),
+      0, maxY, ...(rot === startRot ? [item.y] : []),
       ...obstacles.flatMap((o) => [o.y + o.l, o.y - f.l]),
     ]).filter((y) => y >= 0 && y <= maxY);
 

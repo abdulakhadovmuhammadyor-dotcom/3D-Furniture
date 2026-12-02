@@ -26,9 +26,9 @@ function assertInside(item) {
   assert.ok(Math.abs(minZ - r.y) < 1e-6 && Math.abs(maxZ - (r.y + r.l)) < 1e-6, `${item.catalogId} rot ${item.rot}: не на всю длину`);
 }
 
-test('3D-модели каталога лежат строго в габаритах предмета (оба поворота)', () => {
+test('3D-модели каталога лежат строго в габаритах предмета (все углы)', () => {
   for (const c of catalog) {
-    for (const rot of [0, 90]) {
+    for (const rot of [0, 90, 180, 270]) {
       assertInside({ id: 1, catalogId: c.id, w: c.w, l: c.l, h: c.h, x: 37, y: 52, rot });
     }
   }
@@ -36,7 +36,7 @@ test('3D-модели каталога лежат строго в габарит
 
 test('3D-модели не вылезают из габарита и при крошечных размерах', () => {
   for (const c of catalog) {
-    for (const rot of [0, 90]) {
+    for (const rot of [0, 90, 180, 270]) {
       const boxes = furnitureBoxes({ id: 1, catalogId: c.id, w: 3, l: 2, h: 1, x: 0, y: 0, rot });
       const r = rectOf({ w: 3, l: 2, x: 0, y: 0, rot });
       for (const b of boxes) {
@@ -54,24 +54,40 @@ test('неизвестный предмет — простая коробка; �
   assert.ok(bad.color[0] > bad.color[1] && bad.color[0] > bad.color[2]);
 });
 
-test('поворот 90° поворачивает саму модель, а не только габарит', () => {
+test('поворот 90, 180 и 270 градусов поворачивает саму модель, а не только габарит', () => {
   for (const c of catalog) {
     const item = { id: 1, catalogId: c.id, w: c.w, l: c.l, h: c.h, x: 37, y: 52, rot: 0 };
     const flat = furnitureBoxes(item);
-    const turned = furnitureBoxes({ ...item, rot: 90 });
-    assert.equal(flat.length, turned.length, `${c.id}: изменилось число деталей`);
-    for (let i = 0; i < flat.length; i++) {
-      const p = flat[i];
-      const q = turned[i];
-      // (u, v) → (l − v, u): честный поворот на 90° вокруг левого верхнего угла.
-      const expected = {
-        x0: item.x + item.l - (p.z1 - item.y),
-        x1: item.x + item.l - (p.z0 - item.y),
-        z0: item.y + (p.x0 - item.x),
-        z1: item.y + (p.x1 - item.x),
-      };
-      for (const k of ['x0', 'x1', 'z0', 'z1']) {
-        assert.ok(Math.abs(q[k] - expected[k]) < 1e-9, `${c.id}: ${k} не повернулся`);
+    for (const rot of [90, 180, 270]) {
+      const turned = furnitureBoxes({ ...item, rot });
+      assert.equal(flat.length, turned.length, `${c.id}: изменилось число деталей`);
+      for (let i = 0; i < flat.length; i++) {
+        const p = flat[i];
+        const q = turned[i];
+        // Честный поворот модели вокруг габарита: (u, v) → соответствующий угол.
+        const expected = rot === 90
+          ? {
+            x0: item.x + item.l - (p.z1 - item.y),
+            x1: item.x + item.l - (p.z0 - item.y),
+            z0: item.y + (p.x0 - item.x),
+            z1: item.y + (p.x1 - item.x),
+          }
+          : rot === 180
+            ? {
+              x0: item.x + item.w - (p.x1 - item.x),
+              x1: item.x + item.w - (p.x0 - item.x),
+              z0: item.y + item.l - (p.z1 - item.y),
+              z1: item.y + item.l - (p.z0 - item.y),
+            }
+            : {
+              x0: item.x + (p.z0 - item.y),
+              x1: item.x + (p.z1 - item.y),
+              z0: item.y + (item.w - (p.x1 - item.x)),
+              z1: item.y + (item.w - (p.x0 - item.x)),
+            };
+        for (const k of ['x0', 'x1', 'z0', 'z1']) {
+          assert.ok(Math.abs(q[k] - expected[k]) < 1e-9, `${c.id}: rot ${rot}, ${k} не повернулся`);
+        }
       }
     }
   }
