@@ -1,0 +1,14 @@
+[
+  { "id": "wardrobe",     "name": { "ru": "Шкаф",                   "uz": "Shkaf" },                  "w": 120, "l": 60,  "h": 220 },
+  { "id": "bed-double",   "name": { "ru": "Кровать двуспальная",    "uz": "Ikki kishilik karavot" },  "w": 160, "l": 200, "h": 45 },
+  { "id": "bed-single",   "name": { "ru": "Кровать односпальная",   "uz": "Bir kishilik karavot" },   "w": 90,  "l": 200, "h": 45 },
+  { "id": "sofa",         "name": { "ru": "Диван",                  "uz": "Divan" },                  "w": 200, "l": 90,  "h": 85 },
+  { "id": "armchair",     "name": { "ru": "Кресло",                 "uz": "Kreslo" },                 "w": 80,  "l": 80,  "h": 90 },
+  { "id": "dining-table", "name": { "ru": "Стол обеденный",         "uz": "Ovqat stoli" },            "w": 120, "l": 75,  "h": 75 },
+  { "id": "desk",         "name": { "ru": "Стол письменный",        "uz": "Yozuv stoli" },            "w": 110, "l": 60,  "h": 75 },
+  { "id": "chair",        "name": { "ru": "Стул",                   "uz": "Stul" },                   "w": 45,  "l": 50,  "h": 90 },
+  { "id": "dresser",      "name": { "ru": "Комод",                  "uz": "Komod" },                  "w": 100, "l": 45,  "h": 85 },
+  { "id": "nightstand",   "name": { "ru": "Тумба прикроватная",     "uz": "Karavot yoni tumbasi" },   "w": 50,  "l": 40,  "h": 55 },
+  { "id": "tv-stand",     "name": { "ru": "ТВ-тумба",               "uz": "TV tumba" },               "w": 160, "l": 40,  "h": 50 },
+  { "id": "shelf",        "name": { "ru": "Стеллаж",                "uz": "Javon" },                  "w": 80,  "l": 30,  "h": 180 }
+]

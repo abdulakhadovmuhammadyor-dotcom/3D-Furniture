@@ -1,0 +1,131 @@
+// Переводы интерфейса: русский и узбекский (латиница).
+
+const dict = {
+  ru: {
+    title: 'Мебель на заказ: планировщик комнаты',
+    room: 'Комната',
+    width: 'Ширина, см',
+    length: 'Длина, см',
+    height: 'Высота, см',
+    apply: 'Применить',
+    addFurniture: 'Добавить мебель',
+    item: 'Предмет',
+    add: 'Добавить',
+    selected: 'Выбранный предмет',
+    noSelection: 'Нажмите на предмет на плане, чтобы выбрать его.',
+    rotate: 'Повернуть 90°',
+    findPlace: 'Найти место',
+    delete: 'Удалить',
+    items: 'Мебель в комнате',
+    empty: 'Пока ничего не добавлено.',
+    hint: 'Перетаскивайте мебель мышью. R — поворот, стрелки — сдвиг на 1 см (Shift — на 10 см), Delete — удалить.',
+    cm: 'см',
+    position: 'Позиция: x = {x} см, y = {y} см',
+    wall_left: 'выходит за левую стену на {cm} см',
+    wall_right: 'выходит за правую стену на {cm} см',
+    wall_top: 'выходит за верхнюю стену на {cm} см',
+    wall_bottom: 'выходит за нижнюю стену на {cm} см',
+    overlap: 'пересекается с предметом «{name}»',
+    tooHigh: 'не проходит по высоте: выше потолка на {cm} см',
+    problems: '«{name}»: {reasons}',
+    dropReverted: 'Сюда ставить нельзя — «{name}»: {reasons}. Предмет возвращён на последнее допустимое место.',
+    rotateBlocked: 'Повернуть нельзя — «{name}»: {reasons}.',
+    moveBlocked: 'Сдвинуть нельзя — «{name}»: {reasons}.',
+    placed: '«{name}» поставлен на свободное место: x = {x} см, y = {y} см{rotated}.',
+    placedRotated: ', с поворотом на 90°',
+    alreadyOk: '«{name}» уже стоит на допустимом месте.',
+    noPlace: 'Для «{name}» нет места. Не хватает: {parts}.',
+    byWidth: '{cm} см по ширине комнаты',
+    byLength: '{cm} см по длине комнаты',
+    byHeight: '{cm} см по высоте',
+    added: '«{name}» добавлен в комнату.',
+    deleted: '«{name}» удалён.',
+    roomUpdated: 'Размеры комнаты обновлены.',
+    roomHasErrors: 'Размеры комнаты обновлены. Предметы с ошибками выделены красным: {list}',
+    badNumber: '«{field}»: введите целое число от {min} до {max}.',
+    catalogError: 'Не удалось загрузить каталог мебели.',
+    dims: '{w} × {l} × {h} см',
+  },
+  uz: {
+    title: 'Buyurtma mebel: xona rejalashtiruvchisi',
+    room: 'Xona',
+    width: 'Eni, sm',
+    length: 'Uzunligi, sm',
+    height: 'Balandligi, sm',
+    apply: "Qo'llash",
+    addFurniture: "Mebel qo'shish",
+    item: 'Buyum',
+    add: "Qo'shish",
+    selected: 'Tanlangan buyum',
+    noSelection: 'Tanlash uchun rejadagi buyumni bosing.',
+    rotate: '90° burish',
+    findPlace: 'Joy topish',
+    delete: "O'chirish",
+    items: 'Xonadagi mebel',
+    empty: "Hali hech narsa qo'shilmagan.",
+    hint: "Mebelni sichqoncha bilan suring. R — burish, strelkalar — 1 sm ga surish (Shift — 10 sm), Delete — o'chirish.",
+    cm: 'sm',
+    position: 'Joylashuv: x = {x} sm, y = {y} sm',
+    wall_left: 'chap devordan {cm} sm chiqib ketgan',
+    wall_right: "o'ng devordan {cm} sm chiqib ketgan",
+    wall_top: 'yuqori devordan {cm} sm chiqib ketgan',
+    wall_bottom: 'pastki devordan {cm} sm chiqib ketgan',
+    overlap: '«{name}» bilan kesishadi',
+    tooHigh: "balandlik bo'yicha sig'maydi: shiftdan {cm} sm baland",
+    problems: '«{name}»: {reasons}',
+    dropReverted: "Bu yerga qo'yib bo'lmaydi — «{name}»: {reasons}. Buyum oxirgi ruxsat etilgan joyga qaytarildi.",
+    rotateBlocked: "Burib bo'lmaydi — «{name}»: {reasons}.",
+    moveBlocked: "Surib bo'lmaydi — «{name}»: {reasons}.",
+    placed: "«{name}» bo'sh joyga qo'yildi: x = {x} sm, y = {y} sm{rotated}.",
+    placedRotated: ', 90° ga burilgan holda',
+    alreadyOk: '«{name}» allaqachon ruxsat etilgan joyda turibdi.',
+    noPlace: "«{name}» uchun joy yo'q. Yetmaydi: {parts}.",
+    byWidth: "xona eni bo'yicha {cm} sm",
+    byLength: "xona uzunligi bo'yicha {cm} sm",
+    byHeight: "balandlik bo'yicha {cm} sm",
+    added: "«{name}» xonaga qo'shildi.",
+    deleted: "«{name}» o'chirildi.",
+    roomUpdated: "Xona o'lchamlari yangilandi.",
+    roomHasErrors: "Xona o'lchamlari yangilandi. Xatoli buyumlar qizil rangda: {list}",
+    badNumber: "«{field}»: {min} dan {max} gacha butun son kiriting.",
+    catalogError: "Mebel katalogini yuklab bo'lmadi.",
+    dims: '{w} × {l} × {h} sm',
+  },
+};
+
+const STORAGE_KEY = 'planner-lang';
+
+function loadLang() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && dict[saved]) return saved;
+  } catch { /* хранилище недоступно — язык по умолчанию */ }
+  return 'ru';
+}
+
+let lang = loadLang();
+
+export function getLang() {
+  return lang;
+}
+
+export function setLang(next) {
+  if (!dict[next]) return;
+  lang = next;
+  try { localStorage.setItem(STORAGE_KEY, next); } catch { /* не критично */ }
+}
+
+// t('overlap', { name: 'Диван' }) → строка с подставленными значениями
+export function t(key, params = {}) {
+  const text = dict[lang][key] ?? dict.ru[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
+}
+
+// Перевод всех элементов с атрибутом data-i18n
+export function applyStatic(root = document) {
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  root.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+}
