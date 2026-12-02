@@ -2,6 +2,7 @@
 import { t, getLang, setLang, applyStatic } from './i18n.js';
 import { checkItem, findPlace, shortage, rotated, footprint } from './geometry.js';
 import { createPlanner } from './planner.js';
+import { createScene3D } from './scene3d.js';
 
 const state = {
   room: { width: 400, length: 350, height: 270 },
@@ -198,6 +199,7 @@ function renderLang() {
   document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === getLang()));
   renderCatalog();
   if (state.message) messageEl.textContent = state.message.render();
+  scene3d?.refreshTexts();
   render();
 }
 
@@ -327,7 +329,35 @@ function moveSelected(dx, dy) {
   render();
 }
 
+// 3D-вид создаётся при первом открытии
+let scene3d;
+function open3d() {
+  if (scene3d === undefined) {
+    try {
+      scene3d = createScene3D({
+        root: $('#view3d'),
+        canvas: $('#canvas3d'),
+        prompt: $('#v3-prompt'),
+        help: $('#v3-help'),
+        crosshair: $('#v3-cross'),
+        buttons: { overview: $('#v3-overview'), walk: $('#v3-walk'), close: $('#v3-close') },
+        t,
+        onClose: () => render(),
+      });
+    } catch (err) {
+      console.error(err);
+      scene3d = null;
+    }
+  }
+  if (!scene3d) {
+    say('error', () => t('noWebgl'));
+    return;
+  }
+  scene3d.open(state.room, state.items, badIds());
+}
+
 function onKey(evt) {
+  if (scene3d?.isOpen()) return;
   if (evt.target.closest('input, select, textarea') || planner.isDragging()) return;
   const step = evt.shiftKey ? 10 : 1;
   const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -350,6 +380,7 @@ async function init() {
   $('#btn-rotate').addEventListener('click', rotateSelected);
   $('#btn-find').addEventListener('click', findForSelected);
   $('#btn-delete').addEventListener('click', deleteSelected);
+  $('#btn-3d').addEventListener('click', open3d);
   document.addEventListener('keydown', onKey);
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
     setLang(b.dataset.lang);

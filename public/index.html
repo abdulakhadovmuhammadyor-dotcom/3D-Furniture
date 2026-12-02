@@ -62,10 +62,25 @@
     </aside>
 
     <main class="plan">
-      <div id="message" class="message info" role="status" aria-live="polite"></div>
+      <div class="plan-top">
+        <div id="message" class="message info" role="status" aria-live="polite"></div>
+        <button type="button" id="btn-3d" class="btn-3d" data-i18n="view3d">3D вид</button>
+      </div>
       <div class="canvas-wrap"><canvas id="plan"></canvas></div>
       <p class="hint muted" data-i18n="hint"></p>
     </main>
+  </div>
+
+  <div id="view3d" class="view3d" hidden>
+    <canvas id="canvas3d"></canvas>
+    <div class="v3-bar">
+      <button type="button" id="v3-overview" data-i18n="overview">Обзор</button>
+      <button type="button" id="v3-walk" data-i18n="enterRoom">Войти в комнату</button>
+      <button type="button" id="v3-close" class="v3-close" data-i18n="close3d">Закрыть</button>
+    </div>
+    <div id="v3-prompt" class="v3-prompt" data-i18n="clickToLook" hidden></div>
+    <div id="v3-cross" class="v3-cross" hidden></div>
+    <div id="v3-help" class="v3-help"></div>
   </div>
 
   <script type="module" src="js/app.js"></script>
