@@ -35,6 +35,7 @@ const $ = (sel) => document.querySelector(sel);
 const roomForm = $('#room-form');
 const addForm = $('#add-form');
 const catalogSelect = $('#catalog-select');
+const categorySelect = $('#category-select');
 const messageEl = $('#message');
 const personInput = $('#person-height');
 
@@ -197,15 +198,47 @@ function renderList() {
   }
 }
 
+const CATEGORY_ORDER = [
+  'sofas', 'armchairs', 'chairs', 'beds', 'mattresses',
+  'daybeds', 'wardrobes', 'dressers', 'shelving', 'sideboards', 'tables',
+];
+
+function catalogLabel(c) {
+  return `${c.name[getLang()] ?? c.name.ru} (${c.w}×${c.l}×${c.h})`;
+}
+
+function renderCategorySelect() {
+  const prev = categorySelect.value || 'all';
+  const present = [...new Set(state.catalog.map((c) => c.category).filter(Boolean))];
+  const known = CATEGORY_ORDER.filter((cat) => present.includes(cat));
+  const extra = present.filter((cat) => !CATEGORY_ORDER.includes(cat));
+  const cats = [...known, ...extra];
+  categorySelect.replaceChildren();
+  const all = document.createElement('option');
+  all.value = 'all';
+  all.textContent = t('allCategories');
+  categorySelect.append(all);
+  for (const cat of cats) {
+    const opt = document.createElement('option');
+    opt.value = cat;
+    opt.textContent = t(`cat_${cat}`);
+    categorySelect.append(opt);
+  }
+  categorySelect.value = cats.includes(prev) ? prev : 'all';
+}
+
 function renderCatalog() {
-  const current = catalogSelect.value;
-  catalogSelect.replaceChildren(...state.catalog.map((c) => {
+  renderCategorySelect();
+  const cat = categorySelect.value || 'all';
+  const items = state.catalog.filter((c) => cat === 'all' || c.category === cat);
+  const prev = catalogSelect.value;
+  catalogSelect.replaceChildren(...items.map((c) => {
     const opt = document.createElement('option');
     opt.value = c.id;
-    opt.textContent = `${c.name[getLang()] ?? c.name.ru} (${c.w}×${c.l}×${c.h})`;
+    opt.textContent = catalogLabel(c);
     return opt;
   }));
-  if (current) catalogSelect.value = current;
+  if (prev && items.some((c) => c.id === prev)) catalogSelect.value = prev;
 }
 
 function render() {
@@ -430,6 +463,10 @@ async function init() {
   roomForm.addEventListener('submit', applyRoom);
   addForm.addEventListener('submit', addItem);
   catalogSelect.addEventListener('change', fillAddForm);
+  categorySelect.addEventListener('change', () => {
+    renderCatalog();
+    fillAddForm();
+  });
   $('#btn-rotate').addEventListener('click', rotateSelected);
   $('#btn-find').addEventListener('click', findForSelected);
   $('#btn-delete').addEventListener('click', deleteSelected);

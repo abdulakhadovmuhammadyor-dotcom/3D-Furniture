@@ -16,6 +16,7 @@ const C = {
   metal: [0.33, 0.34, 0.37],
   red: [0.9, 0.2, 0.2],
   select: [0.2, 0.5, 0.9],
+  glass: [0.72, 0.85, 0.9],
 };
 
 // Локальные координаты предмета: u — по ширине (0..w), v — по длине (0..l),
@@ -121,15 +122,26 @@ function chair(add, w, l, h) {
   add(1, seatY + seatT, 1, w - 1, h, 1 + Math.min(3, l * 0.08), C.wood); // спинка
 }
 
-function shelf(add, w, l, h) {
+function shelf(add, w, l, h, { books = false } = {}) {
   const side = Math.min(2.5, w * 0.06);
   add(0, 0, 0, side, h, l, C.wood);
   add(w - side, 0, 0, w, h, l, C.wood);
   add(side, 0, 0, w - side, h, Math.min(1, l * 0.05), C.woodDark); // задняя стенка
   const count = Math.max(2, Math.round(h / 35));
+  const gap = (h - 2) / count;
+  const bookH = Math.min(18, gap - 4);
+  const bookW = Math.min(12, (w - side * 2) * 0.12);
+  const bookColors = [C.fabricDark, C.red, C.woodDark, C.metal];
   for (let i = 0; i <= count; i++) {
     const y = Math.min(h - 2, (h - 2) * (i / count));
     add(side, y, 0, w - side, y + 2, l, C.wood);
+    // Книжный шкаф: несколько «книг» на каждой второй полке.
+    if (books && i < count && bookH > 1) {
+      for (let b = 0; b < 3; b++) {
+        const x0 = side + 4 + b * (bookW + 2);
+        add(x0, y + 2, 2, x0 + bookW, y + 2 + bookH, l - 2, bookColors[(i + b) % bookColors.length]);
+      }
+    }
   }
 }
 
@@ -137,20 +149,209 @@ function armchair(add, w, l, h) {
   sofa(add, w, l, h);
 }
 
+// Угловой диван: основная часть вдоль задней стены и продолжение по правой стороне.
+function sofaCorner(add, w, l, h) {
+  const arm = Math.min(18, w * 0.08);
+  const back = Math.min(22, l * 0.18);
+  const depth = Math.min(l, 90);
+  const base = h * 0.38;
+  const seat = h * 0.5;
+  const chaise = Math.min(w * 0.45, 100);
+  add(0, 0, 0, w, base, depth, C.fabricDark);
+  add(0, base, 0, w, h, back, C.fabricDark); // спинка
+  add(arm, base, back, w - arm, seat, depth - 1, C.fabric); // сиденье
+  add(0, base, back, arm, h * 0.7, depth, C.fabricDark); // подлокотник
+  add(w - chaise, 0, depth, w, base, l, C.fabricDark); // угол
+  add(w - chaise, base, depth, w, seat, l - 1, C.fabric);
+  add(w - arm, base, l - back, w, h * 0.7, l, C.fabricDark); // подлокотник у окна
+}
+
+// Модульный диван: сиденье разбито на отдельные подушки.
+function sofaModular(add, w, l, h) {
+  const arm = Math.min(16, w * 0.08);
+  const back = Math.min(22, l * 0.25);
+  const base = h * 0.36;
+  const seat = h * 0.5;
+  const n = Math.max(2, Math.round(w / 80));
+  const gap = Math.min(2, w * 0.01);
+  const mw = (w - arm * 2 - gap * (n - 1)) / n;
+  add(0, 0, 0, w, base, l, C.fabricDark);
+  add(0, base, 0, w, h, back, C.fabricDark);
+  add(0, base, 0, arm, h * 0.7, l, C.fabricDark);
+  add(w - arm, base, 0, w, h * 0.7, l, C.fabricDark);
+  for (let i = 0; i < n; i++) {
+    const u0 = arm + i * (mw + gap);
+    add(u0, base, back, u0 + mw, seat, l - 1, C.fabric);
+  }
+}
+
+// Диван-кровать: сверху лежит сложенное спальное место.
+function sofaBed(add, w, l, h) {
+  sofa(add, w, l, h);
+  const back = Math.min(22, l * 0.25);
+  const seat = h * 0.52;
+  add(4, seat, back + 4, w - 4, Math.min(h, seat + Math.max(2, h * 0.08)), l - 4, C.linen);
+}
+
+// Кресло-качалка: те же подушки, но на двух полозьях.
+function rockingChair(add, w, l, h) {
+  const arm = Math.min(12, w * 0.15);
+  const back = Math.min(18, l * 0.22);
+  const base = h * 0.32;
+  const seat = h * 0.45;
+  add(6, 0, 2, 10, 5, l - 2, C.woodDark);
+  add(w - 10, 0, 2, w - 6, 5, l - 2, C.woodDark);
+  add(0, 5, 0, w, base, l, C.fabricDark);
+  add(0, base, 0, w, h, back, C.fabricDark);
+  add(arm, base, back, w - arm, seat, l - 1, C.fabric);
+  add(0, base, back, arm, h * 0.65, l, C.fabricDark);
+  add(w - arm, base, back, w, h * 0.65, l, C.fabricDark);
+}
+
+// Табурет и барный табурет: сиденье и четыре ножки.
+function stool(add, w, l, h) {
+  const top = Math.min(4, h * 0.12);
+  const leg = Math.min(4, w * 0.1, l * 0.1);
+  add(0, h - top, 0, w, h, l, C.wood);
+  for (const [u, v] of [[1, 1], [w - 1 - leg, 1], [1, l - 1 - leg], [w - 1 - leg, l - 1 - leg]]) {
+    add(u, 0, v, u + leg, h - top, v + leg, C.woodDark);
+  }
+}
+
+// Двухъярусная кровать: стойки, два спальных места и бортики верхнего яруса.
+function bunkBed(add, w, l, h) {
+  const post = Math.min(6, w * 0.08, l * 0.04);
+  const lower = Math.min(35, h * 0.25);
+  const upper = Math.max(lower + 30, h * 0.55);
+  const deck = Math.min(10, h * 0.07);
+  for (const [u, v] of [[0, 0], [w - post, 0], [0, l - post], [w - post, l - post]]) {
+    add(u, 0, v, u + post, h, v + post, C.woodDark);
+  }
+  add(post, lower - deck, 0, w - post, lower, l, C.wood);
+  add(post + 1, lower, 2, w - post - 1, lower + Math.min(10, h * 0.08), l - 2, C.linen);
+  add(post, upper - deck, 0, w - post, upper, l, C.wood);
+  add(post + 1, upper, 2, w - post - 1, upper + Math.min(10, h * 0.08), l - 2, C.linen);
+  add(post, upper + 10, 0, w - post, Math.min(h, upper + 22), 2, C.wood);
+  add(post, upper + 10, l - 2, w - post, Math.min(h, upper + 22), l, C.wood);
+}
+
+// Матрас: мягкий блок с более светлой верхней частью.
+function mattress(add, w, l, h) {
+  const edge = Math.min(3, h * 0.2);
+  add(0, 0, 0, w, h, l, C.linen);
+  add(1, h - edge, 1, w - 1, h, l - 1, C.white);
+}
+
+// Шкаф-купе: две сдвижные панели вместо распашных дверей.
+function wardrobeSliding(add, w, l, h) {
+  cabinet(add, w, l, h);
+  const front = Math.min(1.5, l * 0.05);
+  const top = Math.min(3, h * 0.05);
+  const plinth = Math.min(8, h * 0.08);
+  add(0.5, plinth + 1, l - front, w / 2 - 1, h - top - 1, l, C.woodLight);
+  add(w / 2 + 1, plinth + 1, l - front, w - 0.5, h - top - 1, l, C.woodLight);
+  add(w / 2 - 1, plinth + 1, l - front, w / 2 + 1, h - top - 1, l, C.metal);
+}
+
+// Гардероб: открытый каркас со штангой и одеждой.
+function wardrobeOpen(add, w, l, h) {
+  const side = Math.min(3, w * 0.04);
+  const top = Math.min(4, h * 0.03);
+  add(0, 0, 0, side, h, l, C.wood);
+  add(w - side, 0, 0, w, h, l, C.wood);
+  add(side, 0, 0, w - side, top, l, C.woodDark);
+  add(side, h - top, 0, w - side, h, l, C.wood);
+  add(side, 0, 0, w - side, h, Math.min(1, l * 0.03), C.woodDark);
+  const rail = h * 0.75;
+  add(side, rail, Math.max(0, l * 0.5 - 1), w - side, rail + 2, Math.min(l, l * 0.5 + 1), C.metal);
+  const inner = w - side * 2;
+  const n = Math.max(1, Math.min(4, Math.round(inner / 35)));
+  const cw = inner / n;
+  const cloth = [C.fabricDark, C.fabric, C.woodDark];
+  for (let i = 0; i < n; i++) {
+    const u0 = side + i * cw + cw * 0.2;
+    add(u0, h * 0.35, l * 0.35, side + (i + 1) * cw - cw * 0.2, rail, l * 0.65, cloth[i % cloth.length]);
+  }
+}
+
+// Буфет: нижние дверцы и застеклённая верхняя часть.
+function buffet(add, w, l, h) {
+  cabinet(add, w, l, h, { doors: 2, body: C.woodDark });
+  const front = Math.min(1.5, l * 0.05);
+  const top = Math.min(3, h * 0.05);
+  const glassBottom = h * 0.52;
+  add(2, glassBottom, l - front, w / 2 - 1, h - top - 1, l, C.glass);
+  add(w / 2 + 1, glassBottom, l - front, w - 2, h - top - 1, l, C.glass);
+}
+
+// Витрина: корпус с большой стеклянной дверцей.
+function displayCabinet(add, w, l, h) {
+  cabinet(add, w, l, h, { body: C.woodDark });
+  const front = Math.min(1.5, l * 0.05);
+  const top = Math.min(3, h * 0.05);
+  const bottom = Math.min(8, h * 0.08) + 1;
+  add(2, bottom, l - front, w - 2, h - top - 1, l, C.glass);
+  add(w / 2 - 1, bottom, l - front, w / 2 + 1, h - top - 1, l, C.metal);
+}
+
+// Пуф и банкетка — мягкие элементы без спинки.
+function pouf(add, w, l, h) {
+  add(0, 0, 0, w, h * 0.82, l, C.fabricDark);
+  add(0, h * 0.82, 0, w, h, l, C.fabric);
+}
+
+function bench(add, w, l, h) {
+  const top = Math.min(10, h * 0.32);
+  const leg = Math.min(4, w * 0.07, l * 0.1);
+  add(0, h - top, 0, w, h, l, C.fabric);
+  for (const [u, v] of [[1, 1], [w - 1 - leg, 1], [1, l - 1 - leg], [w - 1 - leg, l - 1 - leg]]) {
+    add(u, 0, v, u + leg, h - top, v + leg, C.woodDark);
+  }
+}
+
 const MODELS = {
   wardrobe: (add, w, l, h) => cabinet(add, w, l, h, { doors: 2 }),
+  'wardrobe-sliding': wardrobeSliding,
+  'wardrobe-open': wardrobeOpen,
+  bookcase: (add, w, l, h) => shelf(add, w, l, h, { books: true }),
   dresser: (add, w, l, h) => cabinet(add, w, l, h, { drawers: 3 }),
+  chest: (add, w, l, h) => cabinet(add, w, l, h, { drawers: 4 }),
   nightstand: (add, w, l, h) => cabinet(add, w, l, h, { drawers: 1 }),
   'tv-stand': (add, w, l, h) => cabinet(add, w, l, h, { doors: 2, body: C.woodDark }),
+  'shoe-cabinet': (add, w, l, h) => cabinet(add, w, l, h, { doors: 2 }),
+  sideboard: (add, w, l, h) => cabinet(add, w, l, h, { doors: 3 }),
+  buffet,
+  'display-cabinet': displayCabinet,
   'bed-double': bed,
   'bed-single': bed,
+  'bed-king': bed,
+  'bed-with-lift': bed,
+  'bunk-bed': bunkBed,
+  'mattress-single': mattress,
+  'mattress-double': mattress,
   sofa,
+  'sofa-corner': sofaCorner,
+  'sofa-modular': sofaModular,
+  'sofa-bed': sofaBed,
+  'sofa-compact': sofa,
+  daybed: sofa,
   armchair,
+  'rocking-chair': rockingChair,
+  pouf,
+  chair,
+  stool,
+  'bar-stool': stool,
   'dining-table': table,
   desk,
-  chair,
+  'coffee-table': table,
+  'console-table': table,
   shelf,
+  etagere: shelf,
+  polka: shelf,
+  'ottoman-bench': bench,
 };
+
+export const MODEL_IDS = Object.freeze(Object.keys(MODELS));
 
 // Коробки предмета в мировых координатах.
 // Поворот 90°: локальная ось v (длина) идёт вдоль X, ось u (ширина) — вдоль Z.

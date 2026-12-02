@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { furnitureBoxes, roomBoxes } from '../public/js/furniture3d.js';
+import { furnitureBoxes, roomBoxes, MODEL_IDS } from '../public/js/furniture3d.js';
 import { rectOf } from '../public/js/geometry.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url), 'utf8'));
@@ -74,6 +74,19 @@ test('поворот 90° поворачивает саму модель, а н�
         assert.ok(Math.abs(q[k] - expected[k]) < 1e-9, `${c.id}: ${k} не повернулся`);
       }
     }
+  }
+});
+
+test('у каждой позиции каталога есть категория, переводы и своя 3D-модель', () => {
+  const seen = new Set();
+  const models = new Set(MODEL_IDS);
+  for (const c of catalog) {
+    assert.ok(c.id && !seen.has(c.id), `${c.id}: повтор или пустой id`);
+    seen.add(c.id);
+    assert.ok(c.category, `${c.id}: нет категории`);
+    assert.ok(c.name?.ru && c.name?.uz, `${c.id}: нет перевода`);
+    assert.ok(c.w > 0 && c.l > 0 && c.h > 0, `${c.id}: нулевой размер`);
+    assert.ok(models.has(c.id), `${c.id}: нет собственной 3D-модели`);
   }
 });
 

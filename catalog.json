@@ -1,14 +1,51 @@
 [
-  { "id": "wardrobe",     "name": { "ru": "Шкаф",                   "uz": "Shkaf" },                  "w": 120, "l": 60,  "h": 220 },
-  { "id": "bed-double",   "name": { "ru": "Кровать двуспальная",    "uz": "Ikki kishilik karavot" },  "w": 160, "l": 200, "h": 45 },
-  { "id": "bed-single",   "name": { "ru": "Кровать односпальная",   "uz": "Bir kishilik karavot" },   "w": 90,  "l": 200, "h": 45 },
-  { "id": "sofa",         "name": { "ru": "Диван",                  "uz": "Divan" },                  "w": 200, "l": 90,  "h": 85 },
-  { "id": "armchair",     "name": { "ru": "Кресло",                 "uz": "Kreslo" },                 "w": 80,  "l": 80,  "h": 90 },
-  { "id": "dining-table", "name": { "ru": "Стол обеденный",         "uz": "Ovqat stoli" },            "w": 120, "l": 75,  "h": 75 },
-  { "id": "desk",         "name": { "ru": "Стол письменный",        "uz": "Yozuv stoli" },            "w": 110, "l": 60,  "h": 75 },
-  { "id": "chair",        "name": { "ru": "Стул",                   "uz": "Stul" },                   "w": 45,  "l": 50,  "h": 90 },
-  { "id": "dresser",      "name": { "ru": "Комод",                  "uz": "Komod" },                  "w": 100, "l": 45,  "h": 85 },
-  { "id": "nightstand",   "name": { "ru": "Тумба прикроватная",     "uz": "Karavot yoni tumbasi" },   "w": 50,  "l": 40,  "h": 55 },
-  { "id": "tv-stand",     "name": { "ru": "ТВ-тумба",               "uz": "TV tumba" },               "w": 160, "l": 40,  "h": 50 },
-  { "id": "shelf",        "name": { "ru": "Стеллаж",                "uz": "Javon" },                  "w": 80,  "l": 30,  "h": 180 }
+  { "id": "sofa",              "category": "sofas",      "name": { "ru": "Диван прямой",                 "uz": "To'g'ri divan" },              "w": 200, "l": 90,  "h": 85 },
+  { "id": "sofa-corner",       "category": "sofas",      "name": { "ru": "Диван угловой",                "uz": "Burchakli divan" },            "w": 260, "l": 180, "h": 85 },
+  { "id": "sofa-modular",      "category": "sofas",      "name": { "ru": "Диван модульный",              "uz": "Modulli divan" },              "w": 240, "l": 100, "h": 80 },
+  { "id": "sofa-bed",          "category": "sofas",      "name": { "ru": "Диван-кровать",               "uz": "Divan-karavot" },              "w": 200, "l": 95,  "h": 88 },
+
+  { "id": "armchair",          "category": "armchairs",  "name": { "ru": "Кресло",                      "uz": "Kreslo" },                     "w": 80,  "l": 80,  "h": 90 },
+  { "id": "rocking-chair",     "category": "armchairs",  "name": { "ru": "Кресло-качалка",              "uz": "Tebranma kreslo" },            "w": 70,  "l": 90,  "h": 100 },
+  { "id": "pouf",              "category": "armchairs",  "name": { "ru": "Пуф",                         "uz": "Puf" },                        "w": 45,  "l": 45,  "h": 45 },
+
+  { "id": "chair",             "category": "chairs",     "name": { "ru": "Стул",                        "uz": "Stul" },                       "w": 45,  "l": 50,  "h": 90 },
+  { "id": "stool",             "category": "chairs",     "name": { "ru": "Табурет",                     "uz": "Taburetka" },                  "w": 40,  "l": 40,  "h": 45 },
+  { "id": "bar-stool",         "category": "chairs",     "name": { "ru": "Табурет барный",              "uz": "Bar tabureti" },               "w": 40,  "l": 40,  "h": 75 },
+
+  { "id": "bed-single",        "category": "beds",       "name": { "ru": "Кровать односпальная",        "uz": "Bir kishilik karavot" },       "w": 90,  "l": 200, "h": 45 },
+  { "id": "bed-double",        "category": "beds",       "name": { "ru": "Кровать двуспальная",         "uz": "Ikki kishilik karavot" },      "w": 160, "l": 200, "h": 45 },
+  { "id": "bed-king",          "category": "beds",       "name": { "ru": "Кровать king-size",           "uz": "King-size karavot" },          "w": 200, "l": 220, "h": 50 },
+  { "id": "bed-with-lift",     "category": "beds",       "name": { "ru": "Кровать с подъёмным механизмом", "uz": "Ko'tariladigan karavot" },  "w": 160, "l": 200, "h": 50 },
+  { "id": "bunk-bed",          "category": "beds",       "name": { "ru": "Кровать двухъярусная",        "uz": "Ikki qavatli karavot" },       "w": 100, "l": 200, "h": 170 },
+
+  { "id": "mattress-single",   "category": "mattresses", "name": { "ru": "Матрас односпальный",          "uz": "Bir kishilik matras" },        "w": 90,  "l": 200, "h": 20 },
+  { "id": "mattress-double",   "category": "mattresses", "name": { "ru": "Матрас двуспальный",           "uz": "Ikki kishilik matras" },       "w": 160, "l": 200, "h": 25 },
+
+  { "id": "daybed",            "category": "daybeds",    "name": { "ru": "Тахта",                       "uz": "Taxta" },                      "w": 200, "l": 100, "h": 75 },
+  { "id": "sofa-compact",      "category": "daybeds",    "name": { "ru": "Софа",                        "uz": "Sofa" },                       "w": 180, "l": 90,  "h": 80 },
+  { "id": "ottoman-bench",     "category": "daybeds",    "name": { "ru": "Банкетка",                    "uz": "Banketka" },                   "w": 120, "l": 40,  "h": 45 },
+
+  { "id": "wardrobe",          "category": "wardrobes",  "name": { "ru": "Шкаф распашной",              "uz": "Ochiladigan shkaf" },          "w": 120, "l": 60,  "h": 220 },
+  { "id": "wardrobe-sliding",  "category": "wardrobes",  "name": { "ru": "Шкаф-купе",                   "uz": "Kupe shkaf" },                 "w": 180, "l": 65,  "h": 240 },
+  { "id": "wardrobe-open",     "category": "wardrobes",  "name": { "ru": "Гардероб",                    "uz": "Garderob" },                   "w": 150, "l": 60,  "h": 220 },
+  { "id": "bookcase",          "category": "wardrobes",  "name": { "ru": "Шкаф книжный",                "uz": "Kitob shkafi" },               "w": 90,  "l": 35,  "h": 200 },
+
+  { "id": "dresser",           "category": "dressers",   "name": { "ru": "Комод",                       "uz": "Komod" },                      "w": 100, "l": 45,  "h": 85 },
+  { "id": "chest",             "category": "dressers",   "name": { "ru": "Комод высокий",               "uz": "Baland komod" },               "w": 90,  "l": 45,  "h": 110 },
+  { "id": "nightstand",        "category": "dressers",   "name": { "ru": "Тумба прикроватная",          "uz": "Karavot yoni tumbasi" },       "w": 50,  "l": 40,  "h": 55 },
+  { "id": "tv-stand",          "category": "dressers",   "name": { "ru": "Тумба под ТВ",                "uz": "TV tumba" },                   "w": 160, "l": 40,  "h": 50 },
+  { "id": "shoe-cabinet",      "category": "dressers",   "name": { "ru": "Обувница",                    "uz": "Poyabzal javoni" },            "w": 80,  "l": 35,  "h": 100 },
+
+  { "id": "shelf",             "category": "shelving",   "name": { "ru": "Стеллаж",                     "uz": "Javon" },                      "w": 80,  "l": 30,  "h": 180 },
+  { "id": "etagere",           "category": "shelving",   "name": { "ru": "Этажерка",                    "uz": "Etajerka" },                   "w": 60,  "l": 30,  "h": 160 },
+  { "id": "polka",             "category": "shelving",   "name": { "ru": "Полка",                       "uz": "Polka" },                      "w": 90,  "l": 25,  "h": 40 },
+
+  { "id": "sideboard",         "category": "sideboards", "name": { "ru": "Сервант",                     "uz": "Servant" },                    "w": 160, "l": 45,  "h": 85 },
+  { "id": "buffet",            "category": "sideboards", "name": { "ru": "Буфет",                       "uz": "Bufet" },                      "w": 120, "l": 45,  "h": 180 },
+  { "id": "display-cabinet",   "category": "sideboards", "name": { "ru": "Витрина",                     "uz": "Vitrina" },                    "w": 100, "l": 45,  "h": 200 },
+
+  { "id": "dining-table",      "category": "tables",     "name": { "ru": "Стол обеденный",              "uz": "Ovqat stoli" },                "w": 120, "l": 75,  "h": 75 },
+  { "id": "desk",              "category": "tables",     "name": { "ru": "Стол письменный",             "uz": "Yozuv stoli" },                "w": 110, "l": 60,  "h": 75 },
+  { "id": "coffee-table",      "category": "tables",     "name": { "ru": "Стол журнальный",             "uz": "Jurnal stoli" },               "w": 110, "l": 60,  "h": 45 },
+  { "id": "console-table",     "category": "tables",     "name": { "ru": "Консоль",                     "uz": "Konsol" },                     "w": 100, "l": 35,  "h": 80 }
 ]
