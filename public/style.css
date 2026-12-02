@@ -70,6 +70,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 input.invalid { border-color: var(--error); background: var(--error-bg); }
 
 .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
 button {
   font: inherit;
@@ -160,6 +161,27 @@ body.view3d-open { overflow: hidden; }
 .v3-bar button:hover:not(:disabled) { background: #fff; }
 .v3-bar button.active { background: var(--accent); color: #fff; }
 .v3-bar .v3-close { margin-left: auto; }
+.v3-window-panel {
+  position: absolute;
+  top: 64px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  width: min(270px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(22, 27, 36, .9);
+  color: #edf2f8;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+.v3-window-panel[hidden] { display: none; }
+.v3-window-panel label { margin: 0; color: #c9d4e2; }
+.v3-window-panel input,
+.v3-window-panel select {
+  color: #16202c;
+  border-color: transparent;
+}
 .v3-prompt {
   position: absolute;
   top: 50%;
@@ -222,4 +244,8 @@ body.view3d-open { overflow: hidden; }
   .layout { grid-template-columns: 1fr; height: auto; padding: 12px 16px; }
   .canvas-wrap { height: 60vh; flex: none; }
   .top h1 { font-size: 16px; }
+}
+
+@media (max-width: 560px) {
+  .v3-window-panel { top: 116px; }
 }

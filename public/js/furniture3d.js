@@ -386,21 +386,144 @@ export function furnitureBoxes(item, { bad = false, selected = false } = {}) {
   });
 }
 
-// Пол, стены (по отдельности, чтобы в обзоре прятать ближние) и потолок.
-export function roomBoxes(room) {
+// Стена с проёмом: четыре сегмента вокруг окна.
+// axis — длина стены (x для верхней/нижней, z для левой/правой).
+function wallWithWindow(side, room, win) {
+  const t = 12;
+  const W = room.width;
+  const L = room.length;
+  const H = room.height;
+  const vertical = side === 'left' || side === 'right';
+  const along = vertical ? L : W;
+  const u0 = vertical ? win.z0 : win.x0;
+  const u1 = vertical ? win.z1 : win.x1;
+  const out = [];
+  const push = (a0, a1, y0, y1) => {
+    if (a1 - a0 <= 0.01 || y1 - y0 <= 0.01) return;
+    if (side === 'left') out.push({ x0: -t, y0, z0: a0, x1: 0, y1, z1: a1, color: [0.92, 0.89, 0.83] });
+    if (side === 'right') out.push({ x0: W, y0, z0: a0, x1: W + t, y1, z1: a1, color: [0.92, 0.89, 0.83] });
+    if (side === 'top') out.push({ x0: a0, y0, z0: -t, x1: a1, y1, z1: 0, color: [0.92, 0.89, 0.83] });
+    if (side === 'bottom') out.push({ x0: a0, y0, z0: L, x1: a1, y1, z1: L + t, color: [0.92, 0.89, 0.83] });
+  };
+  // боковые части во всю высоту, затем подоконная и надоконная
+  push(-t, u0, 0, H);
+  push(u1, along + t, 0, H);
+  push(u0, u1, 0, win.y0);
+  push(u0, u1, win.y1, H);
+  return out;
+}
+
+function windowParts(win) {
+  const t = 12;
+  const frame = 5;
+  const glassInset = frame + 2;
+  const frameColor = [0.93, 0.91, 0.86];
+  const frameBoxes = [];
+  const glass = [];
+  const vertical = win.wall === 'left' || win.wall === 'right';
+  if (vertical) {
+    const x0 = win.wall === 'left' ? -t : win.plane;
+    const x1 = win.wall === 'left' ? 0 : win.plane + t;
+    const z0 = win.z0;
+    const z1 = win.z1;
+    frameBoxes.push(
+      { x0, y0: win.y0, z0, x1, y1: win.y0 + frame, z1, color: frameColor },
+      { x0, y0: win.y1 - frame, z0, x1, y1: win.y1, z1, color: frameColor },
+      { x0, y0: win.y0, z0, x1, y1: win.y1, z1: z0 + frame, color: frameColor },
+      { x0, y0: win.y0, z0: z1 - frame, x1, y1: win.y1, z1, color: frameColor },
+    );
+    const xm = (x0 + x1) / 2;
+    glass.push({
+      x0: xm - 0.5, y0: win.y0 + glassInset, z0: z0 + glassInset,
+      x1: xm + 0.5, y1: win.y1 - glassInset, z1: z1 - glassInset, color: [0.72, 0.85, 0.92],
+    });
+    // подоконник выступает внутрь комнаты
+    const sillX0 = win.wall === 'left' ? 0 : win.plane - 8;
+    frameBoxes.push({
+      x0: sillX0, y0: win.y0 - 4, z0, x1: sillX0 + 8, y1: win.y0, z1, color: frameColor,
+    });
+  } else {
+    const z0 = win.wall === 'top' ? -t : win.plane;
+    const z1 = win.wall === 'top' ? 0 : win.plane + t;
+    const x0 = win.x0;
+    const x1 = win.x1;
+    frameBoxes.push(
+      { x0, y0: win.y0, z0, x1, y1: win.y0 + frame, z1, color: frameColor },
+      { x0, y0: win.y1 - frame, z0, x1, y1: win.y1, z1, color: frameColor },
+      { x0, y0: win.y0, z0, x1: x0 + frame, y1: win.y1, z1, color: frameColor },
+      { x0: x1 - frame, y0: win.y0, z0, x1, y1: win.y1, z1, color: frameColor },
+    );
+    const zm = (z0 + z1) / 2;
+    glass.push({
+      x0: x0 + glassInset, y0: win.y0 + glassInset, z0: zm - 0.5,
+      x1: x1 - glassInset, y1: win.y1 - glassInset, z1: zm + 0.5, color: [0.72, 0.85, 0.92],
+    });
+    const sillZ0 = win.wall === 'top' ? 0 : win.plane - 8;
+    frameBoxes.push({
+      x0, y0: win.y0 - 4, z0: sillZ0, x1, y1: win.y0, z1: sillZ0 + 8, color: frameColor,
+    });
+  }
+  return { frame: frameBoxes, glass };
+}
+
+// Окно приводится к допустимым размерам комнаты.
+export function resolveWindow(room, win = {}) {
+  const W = Math.max(1, Number(room.width) || 1);
+  const L = Math.max(1, Number(room.length) || 1);
+  const H = Math.max(1, Number(room.height) || 1);
+  const wall = ['top', 'bottom', 'left', 'right'].includes(win.wall) ? win.wall : 'top';
+  const vertical = wall === 'left' || wall === 'right';
+  const along = vertical ? L : W;
+  const maxWidth = Math.max(10, along - 20);
+  const width = Math.max(Math.min(40, maxWidth), Math.min(maxWidth, Number(win.width) || 140));
+  const offset = Math.max(0, Math.min(along - width, Number(win.offset) || 0));
+  const maxHeight = Math.max(10, H - 20);
+  const height = Math.max(Math.min(40, maxHeight), Math.min(maxHeight, Number(win.height) || 140));
+  const y0 = Math.max(10, Math.min(80, H - height - 10));
+  const y1 = y0 + height;
+  const x0 = wall === 'top' || wall === 'bottom' ? offset : 0;
+  const x1 = wall === 'top' || wall === 'bottom' ? offset + width : W;
+  const z0 = vertical ? offset : 0;
+  const z1 = vertical ? offset + width : L;
+  // В шейдере 0 — плоскость X (левая/правая стена), 1 — плоскость Z (верхняя/нижняя).
+  const axis = vertical ? 0 : 1;
+  const plane = wall === 'left' || wall === 'top' ? 0 : vertical ? W : L;
+  const inward = wall === 'bottom' || wall === 'right' ? -1 : 1;
+  return {
+    wall, width, height, offset, y0, y1, x0, x1, z0, z1,
+    axis, plane, inward, u0: vertical ? z0 : x0, u1: vertical ? z1 : x1,
+  };
+}
+
+// Пол, стены (по отдельности, чтобы в обзоре прятать ближние), потолок и окно.
+export function roomBoxes(room, win = null) {
   const W = room.width;
   const L = room.length;
   const H = room.height;
   const t = 12; // толщина стены
   const wall = [0.92, 0.89, 0.83];
+  const walls = {
+    left: [{ x0: -t, y0: 0, z0: -t, x1: 0, y1: H, z1: L + t, color: wall }],
+    right: [{ x0: W, y0: 0, z0: -t, x1: W + t, y1: H, z1: L + t, color: wall }],
+    top: [{ x0: 0, y0: 0, z0: -t, x1: W, y1: H, z1: 0, color: wall }],
+    bottom: [{ x0: 0, y0: 0, z0: L, x1: W, y1: H, z1: L + t, color: wall }],
+  };
+  let windowInfo = null;
+  let windowFrame = [];
+  let windowGlass = [];
+  if (win) {
+    windowInfo = resolveWindow(room, win);
+    walls[windowInfo.wall] = wallWithWindow(windowInfo.wall, room, windowInfo);
+    const parts = windowParts(windowInfo);
+    windowFrame = parts.frame;
+    windowGlass = parts.glass;
+  }
   return {
     floor: [{ x0: -t, y0: -4, z0: -t, x1: W + t, y1: 0, z1: L + t, color: [0.76, 0.6, 0.44] }],
-    walls: {
-      left: [{ x0: -t, y0: 0, z0: -t, x1: 0, y1: H, z1: L + t, color: wall }],
-      right: [{ x0: W, y0: 0, z0: -t, x1: W + t, y1: H, z1: L + t, color: wall }],
-      top: [{ x0: 0, y0: 0, z0: -t, x1: W, y1: H, z1: 0, color: wall }],
-      bottom: [{ x0: 0, y0: 0, z0: L, x1: W, y1: H, z1: L + t, color: wall }],
-    },
+    walls,
     ceiling: [{ x0: -t, y0: H, z0: -t, x1: W + t, y1: H + 4, z1: L + t, color: [0.97, 0.97, 0.96] }],
+    window: windowInfo,
+    windowFrame,
+    windowGlass,
   };
 }

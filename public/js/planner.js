@@ -67,6 +67,30 @@ export function createPlanner(canvas, hooks) {
     ctx.lineWidth = 6;
     ctx.strokeRect(ox - 3, oy - 3, W + 6, L + 6);
 
+    // Окно на плане: светлый проём в стене с отметками краёв.
+    const win = view.window;
+    if (win) {
+      const vertical = win.wall === 'left' || win.wall === 'right';
+      const along = vertical ? room.length : room.width;
+      const a0 = Math.max(0, Math.min(along, win.offset));
+      const a1 = Math.max(a0, Math.min(along, win.offset + win.width));
+      const horizontalWall = win.wall === 'top' || win.wall === 'bottom';
+      const fixed = win.wall === 'top' ? oy : win.wall === 'bottom' ? oy + L : win.wall === 'left' ? ox : ox + W;
+      ctx.strokeStyle = '#9ed3f2';
+      ctx.lineWidth = 6;
+      if (horizontalWall) line(ox + a0 * scale, fixed, ox + a1 * scale, fixed);
+      else line(fixed, oy + a0 * scale, fixed, oy + a1 * scale);
+      ctx.strokeStyle = '#2f79ad';
+      ctx.lineWidth = 2;
+      if (horizontalWall) {
+        line(ox + a0 * scale, fixed - 7, ox + a0 * scale, fixed + 7);
+        line(ox + a1 * scale, fixed - 7, ox + a1 * scale, fixed + 7);
+      } else {
+        line(fixed - 7, oy + a0 * scale, fixed + 7, oy + a0 * scale);
+        line(fixed - 7, oy + a1 * scale, fixed + 7, oy + a1 * scale);
+      }
+    }
+
     // Размеры комнаты
     ctx.fillStyle = '#6b7785';
     ctx.font = '13px system-ui, sans-serif';

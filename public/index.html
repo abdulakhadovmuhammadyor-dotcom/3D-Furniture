@@ -37,6 +37,26 @@
         <p class="hint muted" data-i18n="personHint">Рост задаёт высоту камеры и угол обзора в 3D-виде.</p>
       </section>
 
+      <section class="card" id="window-card">
+        <h2 data-i18n="window">Окно</h2>
+        <label><span data-i18n="windowWall">Стена окна</span>
+          <select id="window-wall">
+            <option value="top" data-i18n="winWallTop">Верхняя</option>
+            <option value="bottom" data-i18n="winWallBottom">Нижняя</option>
+            <option value="left" data-i18n="winWallLeft">Левая</option>
+            <option value="right" data-i18n="winWallRight">Правая</option>
+          </select></label>
+        <label><span data-i18n="windowOffset">Положение вдоль стены, см</span>
+          <input id="window-offset" type="number" min="0" max="5000" step="1" value="130"></label>
+        <div class="row2">
+          <label><span data-i18n="windowWidth">Ширина окна, см</span>
+            <input id="window-width" type="number" min="40" max="1000" step="1" value="140"></label>
+          <label><span data-i18n="windowHeight">Высота окна, см</span>
+            <input id="window-height" type="number" min="40" max="1000" step="1" value="140"></label>
+        </div>
+        <p class="hint muted" data-i18n="windowHint">Окно можно двигать вдоль стены. Сквозь него виден пейзаж, а днём в комнату идёт солнечный свет.</p>
+      </section>
+
       <form id="add-form" class="card" novalidate>
         <h2 data-i18n="addFurniture">Добавить мебель</h2>
         <label><span data-i18n="category">Категория</span>
@@ -86,7 +106,26 @@
       <button type="button" id="v3-overview" data-i18n="overview">Обзор</button>
       <button type="button" id="v3-walk" data-i18n="enterRoom">Войти в комнату</button>
       <button type="button" id="v3-rotate" data-i18n="rotate">Повернуть 90°</button>
+      <button type="button" id="v3-daynight" data-i18n="toNight">Ночь</button>
+      <button type="button" id="v3-window" data-i18n="windowPanel">Окно</button>
       <button type="button" id="v3-close" class="v3-close" data-i18n="close3d">Закрыть</button>
+    </div>
+    <div id="v3-window-panel" class="v3-window-panel" hidden>
+      <label><span data-i18n="windowWall">Стена окна</span>
+        <select id="v3-win-wall">
+          <option value="top" data-i18n="winWallTop">Верхняя</option>
+          <option value="bottom" data-i18n="winWallBottom">Нижняя</option>
+          <option value="left" data-i18n="winWallLeft">Левая</option>
+          <option value="right" data-i18n="winWallRight">Правая</option>
+        </select></label>
+      <label><span data-i18n="windowOffset">Положение вдоль стены, см</span>
+        <input id="v3-win-offset" type="number" min="0" max="5000" step="1" value="130"></label>
+      <div class="row2">
+        <label><span data-i18n="windowWidth">Ширина окна, см</span>
+          <input id="v3-win-width" type="number" min="40" max="1000" step="1" value="140"></label>
+        <label><span data-i18n="windowHeight">Высота окна, см</span>
+          <input id="v3-win-height" type="number" min="40" max="1000" step="1" value="140"></label>
+      </div>
     </div>
     <div id="v3-msg" class="v3-msg" role="status" aria-live="polite" hidden></div>
     <div id="v3-prompt" class="v3-prompt" data-i18n="clickToLook" hidden></div>

@@ -1,6 +1,7 @@
 // Состояние приложения, формы, кнопки и сообщения.
 import { t, getLang, setLang, applyStatic } from './i18n.js';
 import { checkItem, findPlace, shortage, rotated, footprint } from './geometry.js';
+import { resolveWindow } from './furniture3d.js';
 import { createPlanner } from './planner.js';
 import { createScene3D } from './scene3d.js';
 
@@ -14,6 +15,7 @@ const state = {
   lastValid: null,   // последняя допустимая позиция при перетаскивании
   message: null,     // { type, render() } — пересобирается при смене языка
   personHeight: 170, // рост человека, см — задаёт камеру 3D
+  window: { wall: 'top', offset: 130, width: 140, height: 140 },
 };
 
 const HEIGHT_KEY = 'planner-person-height';
@@ -38,6 +40,22 @@ const catalogSelect = $('#catalog-select');
 const categorySelect = $('#category-select');
 const messageEl = $('#message');
 const personInput = $('#person-height');
+
+// Два одинаковых набора полей окна: в боковой панели и поверх 3D-сцены.
+const winGroups = [
+  {
+    wall: $('#window-wall'),
+    offset: $('#window-offset'),
+    width: $('#window-width'),
+    height: $('#window-height'),
+  },
+  {
+    wall: $('#v3-win-wall'),
+    offset: $('#v3-win-offset'),
+    width: $('#v3-win-width'),
+    height: $('#v3-win-height'),
+  },
+];
 
 // ---------- помощники ----------
 
@@ -117,6 +135,7 @@ const planner = createPlanner($('#plan'), {
     items: state.items,
     selectedId: state.selectedId,
     badIds: badIds(),
+    window: state.window,
     cm: t('cm'),
     labelOf: (it) => {
       const f = footprint(it);
@@ -245,8 +264,8 @@ function render() {
   planner.draw();
   renderSelected();
   renderList();
-  // Поворот, перенос, добавление и удаление мебели сразу видны в открытой 3D-сцене.
-  if (scene3d?.isOpen()) scene3d.update(state.items, badIds(), state.selectedId);
+  // Поворот, перенос, добавление и удаление мебели, а также окно сразу видны в 3D.
+  if (scene3d?.isOpen()) scene3d.update(state.items, badIds(), state.selectedId, state.window);
 }
 
 function renderLang() {
@@ -271,6 +290,8 @@ function applyRoom(evt) {
   const height = readInt(field('height'), 'height');
   if (height === null) return;
   state.room = { width, length, height };
+  // Окно не должно выйти за новую стену — подгоняем положение и размер.
+  syncWindowInputs();
   const bad = state.items.filter((it) => checkItem(it, state.room, state.items).length);
   if (bad.length) {
     say('error', () => t('roomHasErrors', { list: bad.map(nameOf).join(', ') }));
@@ -288,6 +309,40 @@ function applyPersonHeight() {
   try { localStorage.setItem(HEIGHT_KEY, String(value)); } catch { /* не критично */ }
   scene3d?.setPersonHeight(value);
   say('ok', () => t('personHeightSet', { cm: value }));
+}
+
+// ---------- окно ----------
+
+// Приводит окно к допустимым размерам комнаты и обновляет оба набора полей.
+function syncWindowInputs() {
+  const win = resolveWindow(state.room, state.window);
+  state.window = {
+    wall: win.wall, offset: win.offset, width: win.width, height: win.height,
+  };
+  const vertical = win.wall === 'left' || win.wall === 'right';
+  const along = vertical ? state.room.length : state.room.width;
+  const maxOffset = Math.max(0, along - win.width);
+  for (const g of winGroups) {
+    g.wall.value = win.wall;
+    g.offset.min = '0';
+    g.offset.max = String(maxOffset);
+    g.offset.value = win.offset;
+    g.width.value = win.width;
+    g.height.value = win.height;
+  }
+}
+
+// Пользователь изменил окно: запоминаем, подгоняем поля и перестраиваем план и 3D.
+function applyWindowFrom(group) {
+  state.window = resolveWindow(state.room, {
+    wall: group.wall.value,
+    offset: Number(group.offset.value),
+    width: Number(group.width.value),
+    height: Number(group.height.value),
+  });
+  syncWindowInputs();
+  say('info', () => t('windowSet', { offset: state.window.offset }));
+  render();
 }
 
 function fillAddForm() {
@@ -416,11 +471,14 @@ function open3d() {
         help: $('#v3-help'),
         crosshair: $('#v3-cross'),
         toast: $('#v3-msg'),
+        windowPanel: $('#v3-window-panel'),
         buttons: {
           overview: $('#v3-overview'),
           walk: $('#v3-walk'),
           close: $('#v3-close'),
           rotate: $('#v3-rotate'),
+          daynight: $('#v3-daynight'),
+          window: $('#v3-window'),
         },
         t,
         onClose: () => render(),
@@ -437,6 +495,7 @@ function open3d() {
   scene3d.open(state.room, state.items, badIds(), {
     personHeight: state.personHeight,
     selectedId: state.selectedId,
+    window: state.window,
     onSelect: selectIn3d,
     onRotate: () => rotateSelected(),
   });
@@ -473,6 +532,12 @@ async function init() {
   $('#btn-3d').addEventListener('click', open3d);
   personInput.value = state.personHeight;
   personInput.addEventListener('change', applyPersonHeight);
+  syncWindowInputs();
+  for (const group of winGroups) {
+    for (const field of [group.wall, group.offset, group.width, group.height]) {
+      field.addEventListener('change', () => applyWindowFrom(group));
+    }
+  }
   document.addEventListener('keydown', onKey);
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
     setLang(b.dataset.lang);

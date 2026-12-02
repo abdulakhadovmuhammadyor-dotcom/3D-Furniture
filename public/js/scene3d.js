@@ -69,19 +69,73 @@ varying vec3 vNormal;
 varying vec3 vColor;
 varying vec3 vWorld;
 uniform vec3 uRoom;
+uniform float uNight;
+uniform float uUnlit;
+uniform float uAlpha;
+
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform float uSunPower;
+
+uniform vec3 uLightPos[4];
+uniform vec3 uLightColor[4];
+uniform float uLightPower[4];
+uniform float uLightRange[4];
+
+uniform float uWinAxis;
+uniform float uWinPlane;
+uniform vec2 uWinU;
+uniform vec2 uWinY;
+uniform float uBeamPower;
+uniform vec3 uBeamColor;
+
 void main() {
   vec3 n = normalize(vNormal);
-  vec3 l1 = normalize(vec3(0.45, 1.0, 0.3));
-  vec3 l2 = normalize(vec3(-0.5, 0.4, -0.7));
-  float light = 0.56 + 0.12 * n.y + 0.3 * max(dot(n, l1), 0.0) + 0.15 * max(dot(n, l2), 0.0);
-  vec3 c = vColor * max(light, 0.66);
-  // сетка на полу: тонкие линии каждые 50 см
-  if (n.y > 0.9 && abs(vWorld.y) < 0.5 && vWorld.x > 0.0 && vWorld.z > 0.0 && vWorld.x < uRoom.x && vWorld.z < uRoom.z) {
-    vec2 g = abs(fract(vWorld.xz / 50.0 + 0.5) - 0.5) * 50.0;
-    float line = 1.0 - smoothstep(0.4, 1.2, min(g.x, g.y));
-    c = mix(c, c * 0.82, line);
+  vec3 c;
+  if (uUnlit > 0.5) {
+    c = vColor;
+  } else {
+    float amb = mix(0.5, 0.13, uNight);
+    c = vColor * amb;
+    float sun = max(dot(n, -uSunDir), 0.0);
+    c += vColor * uSunColor * uSunPower * sun;
+
+    for (int i = 0; i < 4; i++) {
+      if (uLightPower[i] > 0.001) {
+        vec3 d = uLightPos[i] - vWorld;
+        float dist = length(d);
+        float att = max(0.0, 1.0 - dist / uLightRange[i]);
+        float diff = max(dot(n, d / max(dist, 0.001)), 0.0);
+        c += vColor * uLightColor[i] * uLightPower[i] * att * att * (0.25 + 0.75 * diff);
+      }
+    }
+
+    // Солнечное пятно от окна: луч идёт из проёма в комнату.
+    if (uBeamPower > 0.001) {
+      float t;
+      float u;
+      if (uWinAxis < 0.5) {
+        t = (vWorld.x - uWinPlane) / uSunDir.x;
+        u = vWorld.z - t * uSunDir.z;
+      } else {
+        t = (vWorld.z - uWinPlane) / uSunDir.z;
+        u = vWorld.x - t * uSunDir.x;
+      }
+      float y = vWorld.y - t * uSunDir.y;
+      float inside = step(0.001, t)
+        * step(uWinU.x, u) * step(u, uWinU.y)
+        * step(uWinY.x, y) * step(y, uWinY.y);
+      c += vColor * uBeamColor * uBeamPower * inside * max(dot(n, -uSunDir), 0.0);
+    }
+
+    // сетка на полу: тонкие линии каждые 50 см
+    if (n.y > 0.9 && abs(vWorld.y) < 0.5 && vWorld.x > 0.0 && vWorld.z > 0.0 && vWorld.x < uRoom.x && vWorld.z < uRoom.z) {
+      vec2 g = abs(fract(vWorld.xz / 50.0 + 0.5) - 0.5) * 50.0;
+      float line = 1.0 - smoothstep(0.4, 1.2, min(g.x, g.y));
+      c = mix(c, c * 0.82, line);
+    }
   }
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, uAlpha);
 }`;
 
 function compile(gl, type, src) {
@@ -105,6 +159,181 @@ function pushBox(out, b) {
   quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
   quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
   quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+}
+
+// ---------- свет и улица ----------
+
+// Направление солнца для каждой стены: вектор идёт с улицы в комнату.
+export const SUN_BY_WALL = {
+  top: norm([0.35, -0.55, 0.78]),
+  bottom: norm([0.35, -0.55, -0.78]),
+  left: norm([0.78, -0.55, 0.35]),
+  right: norm([-0.78, -0.55, 0.35]),
+};
+
+const COL = {
+  metal: [0.33, 0.34, 0.37],
+  shade: [0.88, 0.82, 0.68],
+  bulb: [1.0, 0.94, 0.76],
+  grass: [0.42, 0.62, 0.34],
+  trunk: [0.42, 0.29, 0.18],
+  leaf: [0.24, 0.52, 0.27],
+  leafLight: [0.31, 0.6, 0.31],
+  hill: [0.34, 0.49, 0.32],
+  house: [0.82, 0.76, 0.64],
+  roof: [0.56, 0.29, 0.23],
+  door: [0.33, 0.23, 0.16],
+  cloud: [0.96, 0.97, 0.99],
+  sun: [1.0, 0.93, 0.62],
+  moon: [0.9, 0.93, 1.0],
+  star: [0.95, 0.96, 1.0],
+};
+
+function rngFrom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+// Светильники: люстра в центре и две бра на стенах.
+function fixtureParts(room) {
+  const W = room.width;
+  const L = room.length;
+  const H = room.height;
+  const cx = W / 2;
+  const cz = L / 2;
+  const shadeTop = Math.max(24, H - 24);
+  const shadeBottom = Math.max(12, shadeTop - 22);
+  const sconceY = Math.min(H - 16, Math.max(80, H * 0.68));
+  const z1 = L * 0.3;
+  const z2 = L * 0.7;
+  const lit = [
+    { x0: cx - 1, y0: shadeTop, z0: cz - 1, x1: cx + 1, y1: H, z1: cz + 1, color: COL.metal },
+    { x0: cx - 22, y0: shadeBottom, z0: cz - 22, x1: cx + 22, y1: shadeTop, z1: cz + 22, color: COL.shade },
+    // бра: основания на левой и правой стене
+    { x0: 0, y0: sconceY - 11, z0: z1 - 13, x1: 4, y1: sconceY + 11, z1: z1 + 13, color: COL.metal },
+    { x0: W - 4, y0: sconceY - 11, z0: z2 - 13, x1: W, y1: sconceY + 11, z1: z2 + 13, color: COL.metal },
+  ];
+  const glow = [
+    { x0: cx - 7, y0: shadeBottom - 3, z0: cz - 7, x1: cx + 7, y1: shadeBottom + 1, z1: cz + 7, color: COL.bulb },
+    { x0: 3, y0: sconceY - 7, z0: z1 - 7, x1: 6, y1: sconceY + 7, z1: z1 + 7, color: COL.bulb },
+    { x0: W - 6, y0: sconceY - 7, z0: z2 - 7, x1: W - 3, y1: sconceY + 7, z1: z2 + 7, color: COL.bulb },
+  ];
+  const reach = Math.max(W, L, H);
+  const lights = [
+    { pos: [cx, Math.max(12, shadeBottom - 5), cz], color: [1.0, 0.82, 0.58], range: reach * 1.35 },
+    { pos: [18, sconceY, z1], color: [1.0, 0.78, 0.52], range: reach * 0.85 },
+    { pos: [W - 18, sconceY, z2], color: [1.0, 0.78, 0.52], range: reach * 0.85 },
+  ];
+  return { lit, glow, lights };
+}
+
+// Простой пейзаж вокруг дома: газон, деревья, холмы, домики, небо со светилами.
+function outdoorParts(room, sunDir) {
+  const W = room.width;
+  const L = room.length;
+  const H = room.height;
+  const cx = W / 2;
+  const cz = L / 2;
+  const R = Math.max(W, L, 400);
+  const rnd = rngFrom(20261202);
+  const ground = [];
+  const landscape = [];
+  const box = (arr, x0, y0, z0, x1, y1, z1, color) => arr.push({ x0, y0, z0, x1, y1, z1, color });
+
+  // газон
+  const g = R * 4 + 2200;
+  box(ground, -g, -40, -g, g, -4.5, g, COL.grass);
+
+  // дальние холмы
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.2;
+    const dist = R * (3.0 + (i % 3) * 0.5);
+    const x = cx + Math.cos(a) * dist;
+    const z = cz + Math.sin(a) * dist;
+    const hw = R * (0.75 + rnd() * 0.55);
+    const hh = 100 + rnd() * 180;
+    box(landscape, x - hw, -4, z - hw * 0.45, x + hw, hh, z + hw * 0.45, COL.hill);
+  }
+
+  // деревья вокруг комнаты — видны из окна на любой стене
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.35 + rnd() * 0.18;
+    const dist = R * (1.7 + rnd() * 0.9);
+    const x = cx + Math.cos(a) * dist;
+    const z = cz + Math.sin(a) * dist;
+    const trunkH = 90 + rnd() * 90;
+    const crownW = 110 + rnd() * 90;
+    const crownH = 100 + rnd() * 110;
+    box(landscape, x - 12, -4, z - 12, x + 12, trunkH, z + 12, COL.trunk);
+    box(landscape, x - crownW / 2, trunkH - 10, z - crownW / 2, x + crownW / 2, trunkH + crownH, z + crownW / 2, COL.leaf);
+    box(landscape, x - crownW * 0.32, trunkH + crownH * 0.55, z - crownW * 0.32, x + crownW * 0.32, trunkH + crownH + crownH * 0.35, z + crownW * 0.32, COL.leafLight);
+  }
+
+  // кусты ближе к дому
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.8;
+    const dist = R * (0.82 + rnd() * 0.2);
+    const x = cx + Math.cos(a) * dist;
+    const z = cz + Math.sin(a) * dist;
+    const s = 45 + rnd() * 45;
+    box(landscape, x - s, -4, z - s, x + s, s * 1.15, z + s, COL.leafLight);
+  }
+
+  // три домика вдалеке
+  for (let i = 0; i < 3; i++) {
+    const a = 0.7 + i * 2.05;
+    const dist = R * (1.75 + i * 0.25);
+    const x = cx + Math.cos(a) * dist;
+    const z = cz + Math.sin(a) * dist;
+    const bw = 240 + i * 30;
+    const bd = 210 + i * 20;
+    const bh = 210 + i * 15;
+    box(landscape, x - bw / 2, -4, z - bd / 2, x + bw / 2, bh, z + bd / 2, COL.house);
+    box(landscape, x - bw / 2 - 22, bh, z - bd / 2 - 22, x + bw / 2 + 22, bh + 48, z + bd / 2 + 22, COL.roof);
+    box(landscape, x - 28, -4, z + bd / 2 - 2, x + 28, 105, z + bd / 2 + 3, COL.door);
+    box(landscape, x + bw * 0.18, 95, z + bd / 2 - 2, x + bw * 0.18 + 45, 150, z + bd / 2 + 3, [0.7, 0.84, 0.9]);
+  }
+
+  const sky = [cx, Math.max(H * 1.2, 400), cz];
+  const sunPos = [
+    sky[0] - sunDir[0] * 5200,
+    Math.max(900, sky[1] - sunDir[1] * 5200),
+    sky[2] - sunDir[2] * 5200,
+  ];
+  const sun = [];
+  box(sun, sunPos[0] - 170, sunPos[1] - 170, sunPos[2] - 170, sunPos[0] + 170, sunPos[1] + 170, sunPos[2] + 170, COL.sun);
+
+  const moonPos = [sunPos[0] + 1800, sunPos[1] + 350, sunPos[2] - 900];
+  const moon = [];
+  box(moon, moonPos[0] - 130, moonPos[1] - 130, moonPos[2] - 130, moonPos[0] + 130, moonPos[1] + 130, moonPos[2] + 130, COL.moon);
+
+  const clouds = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.4;
+    const dist = 2600 + rnd() * 2200;
+    const x = cx + Math.cos(a) * dist;
+    const z = cz + Math.sin(a) * dist;
+    const y = 1500 + rnd() * 900;
+    const w = 420 + rnd() * 300;
+    box(clouds, x - w, y, z - 110, x + w, y + 80, z + 110, COL.cloud);
+    box(clouds, x - w * 0.55, y + 70, z - 80, x + w * 0.5, y + 150, z + 80, COL.cloud);
+  }
+
+  const stars = [];
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * Math.PI * 2;
+    const el = 0.18 + rnd() * 1.05;
+    const dist = 4800;
+    const x = cx + Math.cos(a) * Math.cos(el) * dist;
+    const z = cz + Math.sin(a) * Math.cos(el) * dist;
+    const y = Math.sin(el) * dist + 300;
+    const s = 16 + rnd() * 22;
+    box(stars, x - s, y - s, z - s, x + s, y + s, z + s, COL.star);
+  }
+  return { ground, landscape, sun, moon, clouds, stars };
 }
 
 // ---------- сцена ----------
@@ -156,7 +385,7 @@ function rayBox(origin, dir, min, max) {
   return t0;
 }
 
-export function createScene3D({ root, canvas, prompt, help, crosshair, toast, buttons, t, onClose }) {
+export function createScene3D({ root, canvas, prompt, help, crosshair, toast, buttons, windowPanel, t, onClose }) {
   const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) return null;
 
@@ -171,7 +400,29 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
     color: gl.getAttribLocation(prog, 'aColor'),
     viewProj: gl.getUniformLocation(prog, 'uViewProj'),
     room: gl.getUniformLocation(prog, 'uRoom'),
+    night: gl.getUniformLocation(prog, 'uNight'),
+    unlit: gl.getUniformLocation(prog, 'uUnlit'),
+    alpha: gl.getUniformLocation(prog, 'uAlpha'),
+    sunDir: gl.getUniformLocation(prog, 'uSunDir'),
+    sunColor: gl.getUniformLocation(prog, 'uSunColor'),
+    sunPower: gl.getUniformLocation(prog, 'uSunPower'),
+    winAxis: gl.getUniformLocation(prog, 'uWinAxis'),
+    winPlane: gl.getUniformLocation(prog, 'uWinPlane'),
+    winU: gl.getUniformLocation(prog, 'uWinU'),
+    winY: gl.getUniformLocation(prog, 'uWinY'),
+    beamPower: gl.getUniformLocation(prog, 'uBeamPower'),
+    beamColor: gl.getUniformLocation(prog, 'uBeamColor'),
+    lightPos: [],
+    lightColor: [],
+    lightPower: [],
+    lightRange: [],
   };
+  for (let i = 0; i < 4; i++) {
+    loc.lightPos.push(gl.getUniformLocation(prog, `uLightPos[${i}]`));
+    loc.lightColor.push(gl.getUniformLocation(prog, `uLightColor[${i}]`));
+    loc.lightPower.push(gl.getUniformLocation(prog, `uLightPower[${i}]`));
+    loc.lightRange.push(gl.getUniformLocation(prog, `uLightRange[${i}]`));
+  }
   const buffer = gl.createBuffer();
 
   let room = null;
@@ -184,6 +435,11 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
   let running = false;
   let lastTime = 0;
   let personHeight = REF_HEIGHT;
+  let windowConfig = null;
+  let windowInfo = null;
+  let sunDir = SUN_BY_WALL.top;
+  let fixtureLights = [];
+  let night = false;
   let onSelect = null;
   let onRotate = null;
   let lastCamera = null; // положение камеры последнего кадра — для выбора кликом
@@ -201,7 +457,9 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
       ranges[name] = { first, count: data.length / 9 - first };
     };
     ranges = {};
-    const rb = roomBoxes(room);
+    const rb = roomBoxes(room, windowConfig);
+    windowInfo = rb.window;
+    sunDir = SUN_BY_WALL[windowInfo?.wall] || SUN_BY_WALL.top;
     add('static', [
       ...rb.floor,
       ...items.flatMap((it) => furnitureBoxes(it, {
@@ -209,19 +467,35 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
         selected: it.id === selectedId,
       })),
     ]);
-    for (const side of Object.keys(rb.walls)) add(`wall-${side}`, rb.walls[side]);
+    for (const side of Object.keys(rb.walls)) {
+      const frame = windowInfo?.wall === side ? rb.windowFrame : [];
+      add(`wall-${side}`, [...rb.walls[side], ...frame]);
+      if (windowInfo?.wall === side) add(`glass-${side}`, rb.windowGlass);
+    }
     add('ceiling', rb.ceiling);
+    const fx = fixtureParts(room);
+    fixtureLights = fx.lights;
+    add('fixtures', fx.lit);
+    add('glow', fx.glow);
+    const out = outdoorParts(room, sunDir);
+    add('ground', out.ground);
+    add('landscape', out.landscape);
+    add('sun', out.sun);
+    add('moon', out.moon);
+    add('clouds', out.clouds);
+    add('stars', out.stars);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
   }
 
   // Полная синхронизация сцены с состоянием планировщика: поворот, перенос,
-  // добавление и удаление мебели видны в 3D сразу.
-  function setData(items, bad, selected) {
+  // добавление и удаление мебели, окно и время суток видны в 3D сразу.
+  function setData(items, bad, selected, win) {
     pickedItems = items;
     obstacles = items.map(rectOf);
     badIds = bad instanceof Set ? bad : new Set(bad || []);
     selectedId = selected ?? null;
+    if (win) windowConfig = win;
     if (room) buildMesh(items);
     updateUi();
   }
@@ -338,12 +612,61 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
       lastCamera = { eye, fwd, right, up, tanHalf: Math.tan(fov / 2), aspect };
     }
 
-    gl.clearColor(0.87, 0.9, 0.94, 1);
+    gl.clearColor(...(night ? [0.015, 0.025, 0.06, 1] : [0.74, 0.85, 0.96, 1]));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(prog);
     gl.uniformMatrix4fv(loc.viewProj, false, new Float32Array(multiply(proj, view)));
     gl.uniform3f(loc.room, W, H, L);
+    gl.uniform1f(loc.night, night ? 1 : 0);
+    gl.uniform1f(loc.unlit, 0);
+    gl.uniform1f(loc.alpha, 1);
+
+    const sunColor = night ? [0.56, 0.68, 1.0] : [1.0, 0.9, 0.72];
+    gl.uniform3fv(loc.sunDir, new Float32Array(sunDir));
+    gl.uniform3fv(loc.sunColor, new Float32Array(sunColor));
+    gl.uniform1f(loc.sunPower, night ? 0.14 : 0.34);
+
+    if (windowInfo) {
+      gl.uniform1f(loc.winAxis, windowInfo.axis);
+      gl.uniform1f(loc.winPlane, windowInfo.plane);
+      gl.uniform2f(loc.winU, windowInfo.u0, windowInfo.u1);
+      gl.uniform2f(loc.winY, windowInfo.y0, windowInfo.y1);
+    } else {
+      gl.uniform1f(loc.winAxis, 0);
+      gl.uniform1f(loc.winPlane, 0);
+      gl.uniform2f(loc.winU, 0, 0);
+      gl.uniform2f(loc.winY, 0, 0);
+    }
+    gl.uniform1f(loc.beamPower, night ? 0 : 0.42);
+    gl.uniform3fv(loc.beamColor, new Float32Array([1.0, 0.84, 0.56]));
+
+    // Четыре источника: окно (днём) + люстра и два бра (ночью).
+    let winLightPos = [W / 2, H / 2, 0];
+    if (windowInfo) {
+      const wcx = (windowInfo.x0 + windowInfo.x1) / 2;
+      const wcy = (windowInfo.y0 + windowInfo.y1) / 2;
+      const wcz = (windowInfo.z0 + windowInfo.z1) / 2;
+      const ix = windowInfo.wall === 'left' ? 1 : windowInfo.wall === 'right' ? -1 : 0;
+      const iz = windowInfo.wall === 'top' ? 1 : windowInfo.wall === 'bottom' ? -1 : 0;
+      winLightPos = [wcx + ix * 35, wcy, wcz + iz * 35];
+    }
+    const maxDim = Math.max(W, L, H);
+    const windowLight = {
+      pos: winLightPos,
+      color: night ? [0.55, 0.68, 1.0] : [1.0, 0.9, 0.72],
+      range: maxDim * 1.5,
+    };
+    const lights = [windowLight, ...fixtureLights];
+    const powers = night ? [0.06, 0.9, 0.5, 0.5] : [0.32, 0.02, 0.02, 0.02];
+    for (let i = 0; i < 4; i++) {
+      const l = lights[i] || { pos: [0, 0, 0], color: [1, 1, 1], range: 1 };
+      gl.uniform3fv(loc.lightPos[i], new Float32Array(l.pos));
+      gl.uniform3fv(loc.lightColor[i], new Float32Array(l.color));
+      gl.uniform1f(loc.lightPower[i], powers[i]);
+      gl.uniform1f(loc.lightRange[i], Math.max(50, l.range || 1));
+    }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     const stride = 9 * 4;
     gl.enableVertexAttribArray(loc.pos);
@@ -357,15 +680,48 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
       const r = ranges[name];
       if (r && r.count) gl.drawArrays(gl.TRIANGLES, r.first, r.count);
     };
-    drawRange('static');
     // в обзоре прячем стены, которые стоят между камерой и комнатой, и потолок
     const outside = {
       left: eye[0] < 0, right: eye[0] > W, top: eye[2] < 0, bottom: eye[2] > L,
     };
+
+    drawRange('ground');
+    // Улица видна только изнутри — в обзоре деревья не загораживают комнату.
+    if (mode === 'walk') {
+      drawRange('landscape');
+      gl.uniform1f(loc.unlit, 1);
+      if (night) {
+        drawRange('moon');
+        drawRange('stars');
+      } else {
+        drawRange('sun');
+        drawRange('clouds');
+      }
+      gl.uniform1f(loc.unlit, 0);
+    }
+    drawRange('static');
     for (const side of ['left', 'right', 'top', 'bottom']) {
       if (mode === 'walk' || !outside[side]) drawRange(`wall-${side}`);
     }
     if (mode === 'walk') drawRange('ceiling');
+    drawRange('fixtures');
+    gl.uniform1f(loc.unlit, 1);
+    drawRange('glow');
+    gl.uniform1f(loc.unlit, 0);
+
+    // Стекло рисуем последним и полупрозрачным, чтобы сквозь него был виден пейзаж.
+    if (windowInfo) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.uniform1f(loc.alpha, 0.24);
+      for (const side of ['left', 'right', 'top', 'bottom']) {
+        if (mode === 'walk' || !outside[side]) drawRange(`glass-${side}`);
+      }
+      gl.uniform1f(loc.alpha, 1);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
   }
 
   function frame(time) {
@@ -400,10 +756,19 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
     buttons.overview.classList.toggle('active', mode === 'overview');
     buttons.walk.classList.toggle('active', mode === 'walk');
     if (buttons.rotate) buttons.rotate.disabled = selectedId === null;
+    if (buttons.daynight) {
+      buttons.daynight.textContent = night ? t('toDay') : t('toNight');
+      buttons.daynight.classList.toggle('active', night);
+    }
     const eye = room ? Math.round(eyeLevel(room, personHeight)) : Math.round(personHeight);
     help.textContent = `${mode === 'walk' ? t('help3dWalk') : t('help3dOverview')} ${t('height3d', { cm: eye })}`;
     prompt.hidden = !(mode === 'walk' && !locked() && !lockFailed);
     crosshair.hidden = mode !== 'walk';
+  }
+
+  function toggleNight() {
+    night = !night;
+    updateUi();
   }
 
   // Сообщение поверх 3D-сцены (поворот, выбор, ошибки).
@@ -505,6 +870,12 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
       onRotate?.();
       return;
     }
+    // День/ночь по клавише N.
+    if (evt.code === 'KeyN' || evt.key === 'n' || evt.key === 'N' || evt.key === 'т' || evt.key === 'Т') {
+      evt.preventDefault();
+      toggleNight();
+      return;
+    }
     if (mode === 'walk' && /^(Key[WASD]|Arrow|Shift)/.test(evt.code)) {
       keys.add(evt.code);
       evt.preventDefault();
@@ -517,13 +888,21 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
   buttons.walk.addEventListener('click', () => setMode('walk'));
   buttons.close.addEventListener('click', () => close());
   buttons.rotate?.addEventListener('click', () => onRotate?.());
+  buttons.daynight?.addEventListener('click', toggleNight);
+  // Панель окна прямо в полноэкранной сцене: боковая панель там недоступна.
+  buttons.window?.addEventListener('click', () => {
+    if (!windowPanel) return;
+    windowPanel.hidden = !windowPanel.hidden;
+    buttons.window.classList.toggle('active', !windowPanel.hidden);
+  });
 
   function open(roomData, items, bad, options = {}) {
     room = { ...roomData };
     personHeight = Number(options.personHeight) > 0 ? Number(options.personHeight) : REF_HEIGHT;
     onSelect = options.onSelect ?? null;
     onRotate = options.onRotate ?? null;
-    setData(items, bad, options.selectedId);
+    if (options.window) windowConfig = options.window;
+    setData(items, bad, options.selectedId, options.window);
     mode = 'overview';
     root.hidden = false;
     // на узком экране отходим дальше, чтобы комната поместилась по ширине
@@ -555,13 +934,15 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, toast, bu
     window.removeEventListener('blur', onBlur);
     root.hidden = true;
     document.body.classList.remove('view3d-open');
+    if (windowPanel) windowPanel.hidden = true;
+    buttons.window?.classList.remove('active');
     onClose?.();
   }
 
-  // Обновление без повторного открытия: мебель повернули/перенесли — 3D сразу перестроился.
-  function update(items, bad, selected) {
+  // Обновление без повторного открытия: мебель, окно, время суток — сразу в 3D.
+  function update(items, bad, selected, win) {
     if (!running || !room) return;
-    setData(items, bad, selected);
+    setData(items, bad, selected, win);
   }
 
   // Новый рост: камера и наклон обзора пересчитываются на лету.
