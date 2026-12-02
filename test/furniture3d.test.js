@@ -54,6 +54,29 @@ test('неизвестный предмет — простая коробка; �
   assert.ok(bad.color[0] > bad.color[1] && bad.color[0] > bad.color[2]);
 });
 
+test('поворот 90° поворачивает саму модель, а не только габарит', () => {
+  for (const c of catalog) {
+    const item = { id: 1, catalogId: c.id, w: c.w, l: c.l, h: c.h, x: 37, y: 52, rot: 0 };
+    const flat = furnitureBoxes(item);
+    const turned = furnitureBoxes({ ...item, rot: 90 });
+    assert.equal(flat.length, turned.length, `${c.id}: изменилось число деталей`);
+    for (let i = 0; i < flat.length; i++) {
+      const p = flat[i];
+      const q = turned[i];
+      // (u, v) → (l − v, u): честный поворот на 90° вокруг левого верхнего угла.
+      const expected = {
+        x0: item.x + item.l - (p.z1 - item.y),
+        x1: item.x + item.l - (p.z0 - item.y),
+        z0: item.y + (p.x0 - item.x),
+        z1: item.y + (p.x1 - item.x),
+      };
+      for (const k of ['x0', 'x1', 'z0', 'z1']) {
+        assert.ok(Math.abs(q[k] - expected[k]) < 1e-9, `${c.id}: ${k} не повернулся`);
+      }
+    }
+  }
+});
+
 test('стены комнаты стоят снаружи пола комнаты', () => {
   const rb = roomBoxes({ width: 400, length: 350, height: 270 });
   assert.equal(rb.walls.left[0].x1, 0);

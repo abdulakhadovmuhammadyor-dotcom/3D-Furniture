@@ -199,6 +199,24 @@ body.view3d-open { overflow: hidden; }
   text-align: center;
   pointer-events: none;
 }
+.v3-msg {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(520px, calc(100% - 32px));
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: rgba(20, 28, 38, .78);
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .2);
+}
+.v3-msg[hidden] { display: none; }
+.v3-msg.ok { background: rgba(46, 125, 50, .9); }
+.v3-msg.error { background: rgba(180, 38, 38, .92); }
 
 @media (max-width: 800px) {
   .layout { grid-template-columns: 1fr; height: auto; padding: 12px 16px; }

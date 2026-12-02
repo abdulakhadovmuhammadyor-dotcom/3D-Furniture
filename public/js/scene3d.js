@@ -114,7 +114,49 @@ const WALK_SPEED = 140;   // см/с
 const RUN_SPEED = 320;
 const MOUSE_SENS = 0.0025;
 
-export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, t, onClose }) {
+// ---------- рост человека и камера ----------
+
+const REF_HEIGHT = 170;   // базовый рост, см
+const EYE_MIN = 40;       // ниже этой отметки камеру не опускаем
+
+// Высота глаз: ровно введённый рост, но не выше потолка (иначе камера окажется в потолке).
+export function eyeLevel(room, personHeight) {
+  return Math.max(EYE_MIN, Math.min(personHeight, room.height - 10));
+}
+
+// Угол обзора (вертикальный, радианы). Чем ниже глаза, тем шире обзор,
+// чтобы комната целиком оставалась видна; при росте 170 см — базовый угол.
+export function viewFov(baseDeg, personHeight) {
+  const deg = baseDeg + (REF_HEIGHT - personHeight) * 0.08;
+  return (Math.max(baseDeg - 8, Math.min(baseDeg + 8, deg)) * Math.PI) / 180;
+}
+
+// Наклон обзора: чем выше глаза относительно комнаты, тем больше смотрим вниз.
+export function overviewPitch(room, personHeight) {
+  const ratio = eyeLevel(room, personHeight) / Math.max(1, room.height);
+  return Math.max(0.45, Math.min(1.05, 0.72 + (ratio - 0.63) * 0.5));
+}
+
+// Пересечение луча с коробкой (метод плит). Возвращает дистанцию или null.
+function rayBox(origin, dir, min, max) {
+  let t0 = 0;
+  let t1 = Infinity;
+  for (const i of [0, 1, 2]) {
+    if (Math.abs(dir[i]) < 1e-9) {
+      if (origin[i] < min[i] || origin[i] > max[i]) return null;
+      continue;
+    }
+    let a = (min[i] - origin[i]) / dir[i];
+    let b = (max[i] - origin[i]) / dir[i];
+    if (a > b) [a, b] = [b, a];
+    if (a > t0) t0 = a;
+    if (b < t1) t1 = b;
+    if (t0 > t1) return null;
+  }
+  return t0;
+}
+
+export function createScene3D({ root, canvas, prompt, help, crosshair, toast, buttons, t, onClose }) {
   const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) return null;
 
@@ -134,16 +176,24 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
 
   let room = null;
   let obstacles = [];   // прямоугольники мебели на полу (для столкновений)
+  let pickedItems = []; // предметы для выбора кликом
+  let badIds = new Set();
+  let selectedId = null;
   let ranges = {};      // name → { first, count }
   let mode = 'overview';
   let running = false;
   let lastTime = 0;
+  let personHeight = REF_HEIGHT;
+  let onSelect = null;
+  let onRotate = null;
+  let lastCamera = null; // положение камеры последнего кадра — для выбора кликом
+  let toastTimer = 0;
   const keys = new Set();
   const orbit = { yaw: 0.65, pitch: 0.8, dist: 800 };
   const walker = { x: 0, z: 0, eye: 160, yaw: 0, pitch: 0, ghost: false };
   let dragLook = null;  // перетаскивание мышью (обзор или запасной вариант без захвата курсора)
 
-  function buildMesh(items, badIds) {
+  function buildMesh(items) {
     const data = [];
     const add = (name, boxes) => {
       const first = data.length / 9;
@@ -152,11 +202,28 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
     };
     ranges = {};
     const rb = roomBoxes(room);
-    add('static', [...rb.floor, ...items.flatMap((it) => furnitureBoxes(it, { bad: badIds.has(it.id) }))]);
+    add('static', [
+      ...rb.floor,
+      ...items.flatMap((it) => furnitureBoxes(it, {
+        bad: badIds.has(it.id),
+        selected: it.id === selectedId,
+      })),
+    ]);
     for (const side of Object.keys(rb.walls)) add(`wall-${side}`, rb.walls[side]);
     add('ceiling', rb.ceiling);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  }
+
+  // Полная синхронизация сцены с состоянием планировщика: поворот, перенос,
+  // добавление и удаление мебели видны в 3D сразу.
+  function setData(items, bad, selected) {
+    pickedItems = items;
+    obstacles = items.map(rectOf);
+    badIds = bad instanceof Set ? bad : new Set(bad || []);
+    selectedId = selected ?? null;
+    if (room) buildMesh(items);
+    updateUi();
   }
 
   // ---------- столкновения при ходьбе ----------
@@ -195,6 +262,33 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
     if (walker.ghost && !hitsFurniture(walker.x, walker.z)) walker.ghost = false;
   }
 
+  // ---------- выбор мебели кликом ----------
+
+  function pick(clientX, clientY) {
+    if (!lastCamera) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const { eye, fwd, right, up, tanHalf, aspect } = lastCamera;
+    const dir = norm([
+      fwd[0] + right[0] * nx * tanHalf * aspect + up[0] * ny * tanHalf,
+      fwd[1] + right[1] * nx * tanHalf * aspect + up[1] * ny * tanHalf,
+      fwd[2] + right[2] * nx * tanHalf * aspect + up[2] * ny * tanHalf,
+    ]);
+    let bestId = null;
+    let bestT = Infinity;
+    for (const it of pickedItems) {
+      const r = rectOf(it);
+      const t = rayBox(eye, dir, [r.x, 0, r.y], [r.x + r.w, it.h, r.y + r.l]);
+      if (t !== null && t > 0 && t < bestT) {
+        bestT = t;
+        bestId = it.id;
+      }
+    }
+    return bestId;
+  }
+
   // ---------- кадр ----------
 
   function resize() {
@@ -218,13 +312,16 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
     let view;
     let proj;
     if (mode === 'walk') {
+      walker.eye = eyeLevel(room, personHeight);
       eye = [walker.x, walker.eye, walker.z];
       const cp = Math.cos(walker.pitch);
       const dir = [cp * Math.sin(walker.yaw), Math.sin(walker.pitch), cp * Math.cos(walker.yaw)];
       view = lookAt(eye, [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]], [0, 1, 0]);
-      proj = perspective((70 * Math.PI) / 180, aspect, 5, 20000);
+      proj = perspective(viewFov(70, personHeight), aspect, 5, 20000);
+      lastCamera = null;
     } else {
-      const target = [W / 2, H * 0.25, L / 2];
+      // Точка вращения — на уровне глаз человека: рост двигает камеру и наклон обзора.
+      const target = [W / 2, Math.min(H * 0.6, Math.max(H * 0.15, eyeLevel(room, personHeight) * 0.5)), L / 2];
       const cp = Math.cos(orbit.pitch);
       eye = [
         target[0] + orbit.dist * cp * Math.sin(orbit.yaw),
@@ -232,7 +329,13 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
         target[2] + orbit.dist * cp * Math.cos(orbit.yaw),
       ];
       view = lookAt(eye, target, [0, 1, 0]);
-      proj = perspective((50 * Math.PI) / 180, aspect, 10, orbit.dist * 4 + 20000);
+      const fov = viewFov(50, personHeight);
+      proj = perspective(fov, aspect, 10, orbit.dist * 4 + 20000);
+      // Базис камеры нужен, чтобы по клику пустить луч в сцену и выбрать мебель.
+      const fwd = norm(sub(target, eye));
+      const right = norm(cross(fwd, [0, 1, 0]));
+      const up = cross(right, fwd);
+      lastCamera = { eye, fwd, right, up, tanHalf: Math.tan(fov / 2), aspect };
     }
 
     gl.clearColor(0.87, 0.9, 0.94, 1);
@@ -296,9 +399,21 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
   function updateUi() {
     buttons.overview.classList.toggle('active', mode === 'overview');
     buttons.walk.classList.toggle('active', mode === 'walk');
-    help.textContent = mode === 'walk' ? t('help3dWalk') : t('help3dOverview');
+    if (buttons.rotate) buttons.rotate.disabled = selectedId === null;
+    const eye = room ? Math.round(eyeLevel(room, personHeight)) : Math.round(personHeight);
+    help.textContent = `${mode === 'walk' ? t('help3dWalk') : t('help3dOverview')} ${t('height3d', { cm: eye })}`;
     prompt.hidden = !(mode === 'walk' && !locked() && !lockFailed);
     crosshair.hidden = mode !== 'walk';
+  }
+
+  // Сообщение поверх 3D-сцены (поворот, выбор, ошибки).
+  function notify(text, type = 'info') {
+    if (!toast) return;
+    toast.textContent = text;
+    toast.className = `v3-msg ${type}`;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 3200);
   }
 
   function setMode(next) {
@@ -312,7 +427,6 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
       walker.x = Math.min(Math.max(walker.x, PLAYER_R), room.width - PLAYER_R);
       walker.z = Math.min(Math.max(walker.z, PLAYER_R), room.length - PLAYER_R);
       walker.ghost = hitsFurniture(walker.x, walker.z); // места нет — проходим сквозь мебель, пока не выйдем
-      walker.eye = Math.max(20, Math.min(160, room.height - 10));
       // смотрим в сторону дальней от нас части комнаты
       walker.yaw = Math.atan2(room.width / 2 - walker.x || 0.001, room.length - walker.z);
       walker.pitch = -0.08;
@@ -329,7 +443,9 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
       lockPointer();
       return;
     }
-    dragLook = { x: evt.clientX, y: evt.clientY, id: evt.pointerId };
+    dragLook = {
+      x: evt.clientX, y: evt.clientY, id: evt.pointerId, startX: evt.clientX, startY: evt.clientY,
+    };
     try { canvas.setPointerCapture(evt.pointerId); } catch { /* перетаскивание работает и без захвата */ }
     updateUi();
   });
@@ -354,8 +470,14 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
     }
   });
 
-  const endDrag = () => {
+  const endDrag = (evt) => {
+    const drag = dragLook;
     dragLook = null;
+    // Короткий клик (а не вращение) в обзоре выбирает мебель под курсором.
+    if (drag && evt && mode === 'overview'
+      && Math.hypot(evt.clientX - drag.startX, evt.clientY - drag.startY) < 5) {
+      onSelect?.(pick(evt.clientX, evt.clientY));
+    }
     updateUi();
   };
   canvas.addEventListener('pointerup', endDrag);
@@ -376,6 +498,13 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
       if (!locked()) close();
       return;
     }
+    // Поворот выбранной мебели прямо в 3D — сцена перестроится сразу.
+    // evt.key проверяем тоже: в некоторых окружениях evt.code пустой, а на кириллице приходит «к».
+    if (evt.code === 'KeyR' || evt.key === 'r' || evt.key === 'R' || evt.key === 'к' || evt.key === 'К') {
+      evt.preventDefault();
+      onRotate?.();
+      return;
+    }
     if (mode === 'walk' && /^(Key[WASD]|Arrow|Shift)/.test(evt.code)) {
       keys.add(evt.code);
       evt.preventDefault();
@@ -387,11 +516,14 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
   buttons.overview.addEventListener('click', () => setMode('overview'));
   buttons.walk.addEventListener('click', () => setMode('walk'));
   buttons.close.addEventListener('click', () => close());
+  buttons.rotate?.addEventListener('click', () => onRotate?.());
 
-  function open(roomData, items, badIds) {
+  function open(roomData, items, bad, options = {}) {
     room = { ...roomData };
-    obstacles = items.map(rectOf);
-    buildMesh(items, badIds);
+    personHeight = Number(options.personHeight) > 0 ? Number(options.personHeight) : REF_HEIGHT;
+    onSelect = options.onSelect ?? null;
+    onRotate = options.onRotate ?? null;
+    setData(items, bad, options.selectedId);
     mode = 'overview';
     root.hidden = false;
     // на узком экране отходим дальше, чтобы комната поместилась по ширине
@@ -399,7 +531,7 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     orbit.dist = (size * 1.9) / Math.min(1, Math.max(0.4, aspect));
     orbit.yaw = 0.65;
-    orbit.pitch = 0.8;
+    orbit.pitch = overviewPitch(room, personHeight);
     document.body.classList.add('view3d-open');
     // растягиваем сцену на весь экран (если браузер разрешит), иначе — на всё окно
     if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().catch(() => {});
@@ -426,5 +558,22 @@ export function createScene3D({ root, canvas, prompt, help, crosshair, buttons, 
     onClose?.();
   }
 
-  return { open, close, isOpen: () => running, refreshTexts: updateUi };
+  // Обновление без повторного открытия: мебель повернули/перенесли — 3D сразу перестроился.
+  function update(items, bad, selected) {
+    if (!running || !room) return;
+    setData(items, bad, selected);
+  }
+
+  // Новый рост: камера и наклон обзора пересчитываются на лету.
+  function setPersonHeight(next) {
+    const h = Number(next);
+    if (!Number.isFinite(h) || h <= 0) return;
+    personHeight = h;
+    if (room) orbit.pitch = overviewPitch(room, personHeight);
+    updateUi();
+  }
+
+  return {
+    open, close, isOpen: () => running, refreshTexts: updateUi, update, setPersonHeight, notify,
+  };
 }

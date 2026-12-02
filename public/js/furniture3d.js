@@ -15,6 +15,7 @@ const C = {
   white: [0.93, 0.93, 0.91],
   metal: [0.33, 0.34, 0.37],
   red: [0.9, 0.2, 0.2],
+  select: [0.2, 0.5, 0.9],
 };
 
 // Локальные координаты предмета: u — по ширине (0..w), v — по длине (0..l),
@@ -153,7 +154,7 @@ const MODELS = {
 
 // Коробки предмета в мировых координатах.
 // Поворот 90°: локальная ось v (длина) идёт вдоль X, ось u (ширина) — вдоль Z.
-export function furnitureBoxes(item, { bad = false } = {}) {
+export function furnitureBoxes(item, { bad = false, selected = false } = {}) {
   const local = [];
   const { w, l, h } = item;
   const add = makeBuilder(local, w, l, h);
@@ -174,7 +175,12 @@ export function furnitureBoxes(item, { bad = false } = {}) {
       z0 = item.y + b.v0;
       z1 = item.y + b.v1;
     }
-    const color = bad ? b.color.map((c, i) => c * 0.35 + C.red[i] * 0.65) : b.color;
+    // Ошибка важнее выбора: проблемный предмет всегда красный.
+    const color = bad
+      ? b.color.map((c, i) => c * 0.35 + C.red[i] * 0.65)
+      : selected
+        ? b.color.map((c, i) => c * 0.6 + C.select[i] * 0.4)
+        : b.color;
     return { x0, y0: b.y0, z0, x1, y1: b.y1, z1, color };
   });
 }

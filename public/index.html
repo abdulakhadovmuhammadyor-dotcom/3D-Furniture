@@ -30,6 +30,13 @@
         <button type="submit" data-i18n="apply">Применить</button>
       </form>
 
+      <section class="card" id="person-card">
+        <h2 data-i18n="person">Человек</h2>
+        <label><span data-i18n="personHeight">Ваш рост, см</span>
+          <input id="person-height" name="personHeight" type="number" min="100" max="250" step="1" value="170"></label>
+        <p class="hint muted" data-i18n="personHint">Рост задаёт высоту камеры и угол обзора в 3D-виде.</p>
+      </section>
+
       <form id="add-form" class="card" novalidate>
         <h2 data-i18n="addFurniture">Добавить мебель</h2>
         <label><span data-i18n="item">Предмет</span>
@@ -76,8 +83,10 @@
     <div class="v3-bar">
       <button type="button" id="v3-overview" data-i18n="overview">Обзор</button>
       <button type="button" id="v3-walk" data-i18n="enterRoom">Войти в комнату</button>
+      <button type="button" id="v3-rotate" data-i18n="rotate">Повернуть 90°</button>
       <button type="button" id="v3-close" class="v3-close" data-i18n="close3d">Закрыть</button>
     </div>
+    <div id="v3-msg" class="v3-msg" role="status" aria-live="polite" hidden></div>
     <div id="v3-prompt" class="v3-prompt" data-i18n="clickToLook" hidden></div>
     <div id="v3-cross" class="v3-cross" hidden></div>
     <div id="v3-help" class="v3-help"></div>

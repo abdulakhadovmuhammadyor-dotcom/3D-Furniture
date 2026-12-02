@@ -13,13 +13,30 @@ const state = {
   flashId: null,     // предмет, который кратко подсвечивается красным
   lastValid: null,   // последняя допустимая позиция при перетаскивании
   message: null,     // { type, render() } — пересобирается при смене языка
+  personHeight: 170, // рост человека, см — задаёт камеру 3D
 };
+
+const HEIGHT_KEY = 'planner-person-height';
+const HEIGHT_MIN = 100;
+const HEIGHT_MAX = 250;
+const HEIGHT_DEFAULT = 170;
+
+function loadPersonHeight() {
+  try {
+    const saved = Number(localStorage.getItem(HEIGHT_KEY));
+    if (Number.isInteger(saved) && saved >= HEIGHT_MIN && saved <= HEIGHT_MAX) return saved;
+  } catch { /* хранилище недоступно — берём рост по умолчанию */ }
+  return HEIGHT_DEFAULT;
+}
+
+state.personHeight = loadPersonHeight();
 
 const $ = (sel) => document.querySelector(sel);
 const roomForm = $('#room-form');
 const addForm = $('#add-form');
 const catalogSelect = $('#catalog-select');
 const messageEl = $('#message');
+const personInput = $('#person-height');
 
 // ---------- помощники ----------
 
@@ -47,8 +64,11 @@ function shortageText(item, s) {
 
 function say(type, render) {
   state.message = { type, render };
+  const text = render();
   messageEl.className = `message ${type}`;
-  messageEl.textContent = render();
+  messageEl.textContent = text;
+  // Если открыт 3D-вид, показываем то же сообщение поверх сцены.
+  if (scene3d?.isOpen()) scene3d.notify(text, type);
 }
 
 function flash(id) {
@@ -192,6 +212,8 @@ function render() {
   planner.draw();
   renderSelected();
   renderList();
+  // Поворот, перенос, добавление и удаление мебели сразу видны в открытой 3D-сцене.
+  if (scene3d?.isOpen()) scene3d.update(state.items, badIds(), state.selectedId);
 }
 
 function renderLang() {
@@ -223,6 +245,16 @@ function applyRoom(evt) {
     say('ok', () => t('roomUpdated'));
   }
   render();
+}
+
+// Рост человека задаёт высоту глаз и угол обзора в 3D-виде.
+function applyPersonHeight() {
+  const value = readInt(personInput, 'personHeight');
+  if (value === null) return;
+  state.personHeight = value;
+  try { localStorage.setItem(HEIGHT_KEY, String(value)); } catch { /* не критично */ }
+  scene3d?.setPersonHeight(value);
+  say('ok', () => t('personHeightSet', { cm: value }));
 }
 
 function fillAddForm() {
@@ -331,6 +363,16 @@ function moveSelected(dx, dy) {
 
 // 3D-вид создаётся при первом открытии
 let scene3d;
+
+// Выбор мебели кликом в 3D: подсвечиваем и даём подсказку про поворот.
+function selectIn3d(id) {
+  state.selectedId = id;
+  const it = byId(id);
+  if (it) say('info', () => `${nameOf(it)}. ${t('rotateHint3d')}`);
+  else say('info', () => t('noSelection'));
+  render();
+}
+
 function open3d() {
   if (scene3d === undefined) {
     try {
@@ -340,7 +382,13 @@ function open3d() {
         prompt: $('#v3-prompt'),
         help: $('#v3-help'),
         crosshair: $('#v3-cross'),
-        buttons: { overview: $('#v3-overview'), walk: $('#v3-walk'), close: $('#v3-close') },
+        toast: $('#v3-msg'),
+        buttons: {
+          overview: $('#v3-overview'),
+          walk: $('#v3-walk'),
+          close: $('#v3-close'),
+          rotate: $('#v3-rotate'),
+        },
         t,
         onClose: () => render(),
       });
@@ -353,7 +401,12 @@ function open3d() {
     say('error', () => t('noWebgl'));
     return;
   }
-  scene3d.open(state.room, state.items, badIds());
+  scene3d.open(state.room, state.items, badIds(), {
+    personHeight: state.personHeight,
+    selectedId: state.selectedId,
+    onSelect: selectIn3d,
+    onRotate: () => rotateSelected(),
+  });
 }
 
 function onKey(evt) {
@@ -381,6 +434,8 @@ async function init() {
   $('#btn-find').addEventListener('click', findForSelected);
   $('#btn-delete').addEventListener('click', deleteSelected);
   $('#btn-3d').addEventListener('click', open3d);
+  personInput.value = state.personHeight;
+  personInput.addEventListener('change', applyPersonHeight);
   document.addEventListener('keydown', onKey);
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
     setLang(b.dataset.lang);
