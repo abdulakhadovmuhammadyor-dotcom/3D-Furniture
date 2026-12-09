@@ -3,140 +3,121 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Мебель на заказ: планировщик комнаты</title>
+  <title>Новостройка: квартиры с планировкой и 3D-прогулкой</title>
+  <meta name="description" content="Интерактивный выбор квартиры в новостройке и планировщик мебели: план этажа, 3D-обход и расстановка мебели по размерам.">
+  <meta name="theme-color" content="#3d7a5a">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="uz_UZ">
+  <meta property="og:title" content="3D-новостройка и планировщик мебели">
+  <meta property="og:description" content="Выберите квартиру в 3D-новостройке, откройте комнату в планировщике и расставьте мебель по реальным размерам.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:image" content="https://3d-furniture-theta.vercel.app/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-title-key="siteTitle" class="site">
   <header class="top">
-    <h1 data-i18n="title">Мебель на заказ: планировщик комнаты</h1>
-    <div class="lang" role="group" aria-label="Язык / Til">
-      <button type="button" data-lang="ru">RU</button>
-      <button type="button" data-lang="uz">UZ</button>
+    <div class="brand">
+      <h1 id="complex-name">Новостройка</h1>
+      <span id="complex-address" class="muted"></span>
     </div>
+    <nav class="top-nav">
+      <a href="planner.html" data-i18n="plannerLink">Планировщик мебели</a>
+      <div class="lang" role="group" aria-label="Язык / Til">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="uz">UZ</button>
+      </div>
+    </nav>
   </header>
 
-  <div class="layout">
+  <div class="site-layout">
     <aside class="panel">
-      <form id="room-form" class="card" novalidate>
-        <h2 data-i18n="room">Комната</h2>
+      <form id="filters" class="card" novalidate>
+        <h2 data-i18n="filters">Подбор квартиры</h2>
+        <div class="filter-rooms">
+          <span class="muted" data-i18n="roomsFilter">Комнат</span>
+          <label class="chip"><input type="checkbox" name="rooms" value="1" checked> 1</label>
+          <label class="chip"><input type="checkbox" name="rooms" value="2" checked> 2</label>
+          <label class="chip"><input type="checkbox" name="rooms" value="3" checked> 3</label>
+        </div>
         <div class="row3">
-          <label><span data-i18n="width">Ширина, см</span>
-            <input name="width" type="number" min="50" max="5000" step="1" value="400" required></label>
-          <label><span data-i18n="length">Длина, см</span>
-            <input name="length" type="number" min="50" max="5000" step="1" value="350" required></label>
-          <label><span data-i18n="height">Высота, см</span>
-            <input name="height" type="number" min="50" max="1000" step="1" value="270" required></label>
+          <label><span data-i18n="floorFrom">Этаж от</span>
+            <input name="floorFrom" type="number" min="2" max="16" step="1" value="2"></label>
+          <label><span data-i18n="floorTo">Этаж до</span>
+            <input name="floorTo" type="number" min="2" max="16" step="1" value="16"></label>
+          <label><span id="price-label">Цена до</span>
+            <input name="priceMax" type="number" min="0" step="1000" placeholder="—"></label>
         </div>
-        <button type="submit" data-i18n="apply">Применить</button>
+        <label class="check"><input type="checkbox" name="onlyFree"> <span data-i18n="onlyFree">Только свободные</span></label>
+        <div class="filter-foot">
+          <span id="found" class="muted"></span>
+          <button type="button" id="btn-reset" class="secondary small" data-i18n="resetFilters">Сбросить</button>
+        </div>
       </form>
-
-      <section class="card" id="person-card">
-        <h2 data-i18n="person">Человек</h2>
-        <label><span data-i18n="personHeight">Ваш рост, см</span>
-          <input id="person-height" name="personHeight" type="number" min="100" max="250" step="1" value="170"></label>
-        <p class="hint muted" data-i18n="personHint">Рост задаёт высоту камеры и угол обзора в 3D-виде.</p>
-      </section>
-
-      <section class="card" id="window-card">
-        <h2 data-i18n="window">Окно</h2>
-        <label><span data-i18n="windowWall">Стена окна</span>
-          <select id="window-wall">
-            <option value="top" data-i18n="winWallTop">Верхняя</option>
-            <option value="bottom" data-i18n="winWallBottom">Нижняя</option>
-            <option value="left" data-i18n="winWallLeft">Левая</option>
-            <option value="right" data-i18n="winWallRight">Правая</option>
-          </select></label>
-        <label><span data-i18n="windowOffset">Положение вдоль стены, см</span>
-          <input id="window-offset" type="number" min="0" max="5000" step="1" value="130"></label>
-        <div class="row2">
-          <label><span data-i18n="windowWidth">Ширина окна, см</span>
-            <input id="window-width" type="number" min="40" max="1000" step="1" value="140"></label>
-          <label><span data-i18n="windowHeight">Высота окна, см</span>
-            <input id="window-height" type="number" min="40" max="1000" step="1" value="140"></label>
-        </div>
-        <p class="hint muted" data-i18n="windowHint">Окно можно двигать вдоль стены. Сквозь него виден пейзаж, а днём в комнату идёт солнечный свет.</p>
-      </section>
-
-      <form id="add-form" class="card" novalidate>
-        <h2 data-i18n="addFurniture">Добавить мебель</h2>
-        <label><span data-i18n="category">Категория</span>
-          <select id="category-select"></select></label>
-        <label><span data-i18n="item">Предмет</span>
-          <select name="catalogId" id="catalog-select"></select></label>
-        <div class="row3">
-          <label><span data-i18n="width">Ширина, см</span>
-            <input name="w" type="number" min="1" max="1000" step="1" required></label>
-          <label><span data-i18n="length">Длина, см</span>
-            <input name="l" type="number" min="1" max="1000" step="1" required></label>
-          <label><span data-i18n="height">Высота, см</span>
-            <input name="h" type="number" min="1" max="1000" step="1" required></label>
-        </div>
-        <button type="submit" data-i18n="add">Добавить</button>
-      </form>
-
-      <section class="card" id="selected-card">
-        <h2 data-i18n="selected">Выбранный предмет</h2>
-        <p id="selected-info" class="muted"></p>
-        <div class="buttons">
-          <button type="button" id="btn-rotate" data-rotate="90" data-i18n="rotate90">Повернуть 90°</button>
-          <button type="button" id="btn-rotate-180" data-rotate="180" data-i18n="rotate180">Повернуть 180°</button>
-          <button type="button" id="btn-rotate-270" data-rotate="270" data-i18n="rotate270">Повернуть 270°</button>
-          <button type="button" id="btn-find" data-i18n="findPlace">Найти место</button>
-          <button type="button" id="btn-delete" class="danger" data-i18n="delete">Удалить</button>
-        </div>
-      </section>
 
       <section class="card">
-        <h2 data-i18n="items">Мебель в комнате</h2>
-        <ul id="item-list" class="item-list"></ul>
+        <h2 data-i18n="floors">Этажи</h2>
+        <div id="floor-buttons" class="floor-buttons"></div>
+      </section>
+
+      <section class="card grow">
+        <ul id="apt-list" class="apt-list"></ul>
       </section>
     </aside>
 
     <main class="plan">
       <div class="plan-top">
         <div id="message" class="message info" role="status" aria-live="polite"></div>
-        <button type="button" id="btn-3d" class="btn-3d" data-i18n="view3d">3D вид</button>
+        <div class="view-switch" role="group" aria-label="Вид">
+          <button type="button" data-view="plan" data-i18n="viewFloor">План</button>
+          <button type="button" data-view="3d">3D</button>
+          <button type="button" data-view="split" data-i18n="viewSplit">План + 3D</button>
+        </div>
       </div>
-      <div class="canvas-wrap"><canvas id="plan"></canvas></div>
-      <p class="hint muted" data-i18n="hint"></p>
+      <div id="views" class="views view-plan">
+        <div class="pane pane-plan plans">
+          <div class="canvas-wrap floor-wrap">
+            <div id="floor-title" class="canvas-title"></div>
+            <canvas id="floor-canvas"></canvas>
+          </div>
+          <div class="canvas-wrap apt-wrap">
+            <canvas id="apt-canvas"></canvas>
+          </div>
+        </div>
+        <div id="view3d" class="pane pane-3d">
+          <div class="v3-bar">
+            <button type="button" id="v3-building" data-i18n="building3d">Здание</button>
+            <button type="button" id="v3-apartment" data-i18n="apartment3d">Квартира</button>
+            <button type="button" id="v3-walk" data-i18n="walk3d">Прогулка</button>
+            <button type="button" id="v3-status" data-i18n="statusView">Статусы на фасаде</button>
+            <button type="button" id="v3-day"></button>
+            <button type="button" id="v3-lamp"></button>
+            <label class="v3-height"><span data-i18n="viewerHeight">Ваш рост, см</span>
+              <input id="v3-height" type="number" min="100" max="230" step="1"></label>
+            <button type="button" id="v3-full" class="v3-full" data-i18n="fullscreen">Во весь экран</button>
+          </div>
+          <div class="v3-stage">
+            <canvas id="canvas3d" tabindex="0"></canvas>
+            <div id="v3-toast" class="v3-toast" hidden></div>
+            <div id="v3-prompt" class="v3-prompt" data-i18n="clickToLook" hidden></div>
+            <div id="v3-cross" class="v3-cross" hidden></div>
+            <div id="v3-help" class="v3-help"></div>
+            <div id="v3-level" class="v3-level" hidden></div>
+            <div id="v3-lift" class="v3-lift" hidden></div>
+          </div>
+        </div>
+      </div>
     </main>
+
+    <aside class="panel apt-panel">
+      <section id="apt-card" class="card">
+        <p class="muted" data-i18n="pickApartment"></p>
+      </section>
+    </aside>
   </div>
 
-  <div id="view3d" class="view3d" hidden>
-    <canvas id="canvas3d"></canvas>
-    <div class="v3-bar">
-      <button type="button" id="v3-overview" data-i18n="overview">Обзор</button>
-      <button type="button" id="v3-walk" data-i18n="enterRoom">Войти в комнату</button>
-      <button type="button" id="v3-rotate" data-rotate="90" data-i18n="rotate90">Повернуть 90°</button>
-      <button type="button" id="v3-rotate-180" data-rotate="180" data-i18n="rotate180">Повернуть 180°</button>
-      <button type="button" id="v3-rotate-270" data-rotate="270" data-i18n="rotate270">Повернуть 270°</button>
-      <button type="button" id="v3-daynight" data-i18n="toNight">Ночь</button>
-      <button type="button" id="v3-window" data-i18n="windowPanel">Окно</button>
-      <button type="button" id="v3-close" class="v3-close" data-i18n="close3d">Закрыть</button>
-    </div>
-    <div id="v3-window-panel" class="v3-window-panel" hidden>
-      <label><span data-i18n="windowWall">Стена окна</span>
-        <select id="v3-win-wall">
-          <option value="top" data-i18n="winWallTop">Верхняя</option>
-          <option value="bottom" data-i18n="winWallBottom">Нижняя</option>
-          <option value="left" data-i18n="winWallLeft">Левая</option>
-          <option value="right" data-i18n="winWallRight">Правая</option>
-        </select></label>
-      <label><span data-i18n="windowOffset">Положение вдоль стены, см</span>
-        <input id="v3-win-offset" type="number" min="0" max="5000" step="1" value="130"></label>
-      <div class="row2">
-        <label><span data-i18n="windowWidth">Ширина окна, см</span>
-          <input id="v3-win-width" type="number" min="40" max="1000" step="1" value="140"></label>
-        <label><span data-i18n="windowHeight">Высота окна, см</span>
-          <input id="v3-win-height" type="number" min="40" max="1000" step="1" value="140"></label>
-      </div>
-    </div>
-    <div id="v3-msg" class="v3-msg" role="status" aria-live="polite" hidden></div>
-    <div id="v3-prompt" class="v3-prompt" data-i18n="clickToLook" hidden></div>
-    <div id="v3-cross" class="v3-cross" hidden></div>
-    <div id="v3-help" class="v3-help"></div>
-  </div>
-
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/site.js"></script>
 </body>
 </html>
